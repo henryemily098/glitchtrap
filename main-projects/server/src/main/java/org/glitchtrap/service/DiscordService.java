@@ -1,0 +1,415 @@
+package org.glitchtrap.service;
+
+import org.glitchtrap.component.JwtProvider;
+import org.glitchtrap.exception.DiscordApiException;
+import org.glitchtrap.model.AuthResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.core.Exceptions;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.util.function.Tuples;
+import reactor.util.retry.Retry;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class DiscordService {
+
+    private static final Logger log = LoggerFactory.getLogger(DiscordService.class);
+    private static final Duration CALL_TIMEOUT = Duration.ofSeconds(15);
+
+    private final WebClient webClient;
+
+    @Value("${discord.client_id}")
+    private String clientId;
+
+    @Value("${discord.client_secret}")
+    private String clientSecret;
+
+    @Value("${discord.redirect_uri}")
+    private String redirectUri;
+
+    @Value("${discord.token}")
+    private String token;
+
+    private final JwtProvider jwtProvider;
+    private final CacheManager cacheManager;
+    private final DiscordRateLimiter discordRateLimiter;
+
+    public DiscordService(WebClient discordWebClient, JwtProvider jwtProvider, CacheManager cacheManager,
+                           DiscordRateLimiter discordRateLimiter) {
+        this.webClient = discordWebClient;
+        this.jwtProvider = jwtProvider;
+        this.cacheManager = cacheManager;
+        this.discordRateLimiter = discordRateLimiter;
+    }
+
+    public String createAuthorizeUrl(boolean isInvite, String guildId) {
+        StringBuilder authorizeUrl = new StringBuilder("https://discord.com/oauth2/authorize?");
+        authorizeUrl.append("client_id=").append(clientId).append("&");
+        authorizeUrl.append("response_type=code&");
+        authorizeUrl.append("redirect_uri=").append(URLEncoder.encode(redirectUri, StandardCharsets.UTF_8)).append("&");
+
+        authorizeUrl.append(isInvite
+                ? "scope=identify+email+guilds+bot+applications.commands"
+                : "scope=identify+guilds+email");
+
+        if (isInvite && guildId != null) authorizeUrl.append("&guild_id=").append(guildId);
+        return authorizeUrl.toString();
+    }
+
+    public AuthResponse processDiscordAuthorization(String code) {
+        MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+        formData.add("redirect_uri", redirectUri);
+        formData.add("grant_type", "authorization_code");
+        formData.add("code", code);
+
+        Map<String, Object> tokenResponse = webClient.post()
+                .uri("/oauth2/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .headers(h -> h.setBasicAuth(clientId, clientSecret))
+                .bodyValue(formData)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .block(CALL_TIMEOUT);
+
+        if (tokenResponse == null) {
+            throw new DiscordApiException("Gagal menukar kode otorisasi dengan Discord.");
+        }
+
+        String tokenType = (String) tokenResponse.get("token_type");
+        String accessToken = (String) tokenResponse.get("access_token");
+        String refreshToken = (String) tokenResponse.get("refresh_token");
+
+        Map<String, Object> user = webClient.get()
+                .uri("/users/@me")
+                .header("Authorization", tokenType + " " + accessToken)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .block(CALL_TIMEOUT);
+
+        if (user == null) {
+            throw new DiscordApiException("Gagal mengambil profil user dari Discord.");
+        }
+
+        String userId = (String) user.get("id");
+        String appJwtToken = jwtProvider.generateToken(userId, accessToken, refreshToken);
+
+        return new AuthResponse(appJwtToken);
+    }
+
+    @Cacheable(value = "discord_users", key = "#userId")
+    public Map<String, Object> getUser(String userId, String accessToken) {
+        try {
+            return webClient.get()
+                    .uri("/users/@me")
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                    .transform(this::withRetry)
+                    .block(CALL_TIMEOUT);
+        } catch (Exception e) {
+            log.error("Gagal mengambil user {} dari Discord", userId, e);
+            return null;
+        }
+    }
+
+    @Cacheable(value = "discord_guilds", key = "#userId")
+    public List<Map<String, Object>> getUserGuilds(String userId, String accessToken) {
+        try {
+            List<Map<String, Object>> guilds = retrieveGuilds(accessToken);
+            if (guilds == null) return new ArrayList<>();
+
+            List<Map<String, Object>> filteredGuilds = new ArrayList<>();
+            for (Map<String, Object> guild : guilds) {
+                long permissions = Long.parseLong(guild.get("permissions").toString());
+                boolean isAdmin = (permissions & 0x8) == 0x8;
+                boolean isOwner = (boolean) guild.getOrDefault("owner", false);
+                if (isOwner || isAdmin) filteredGuilds.add(guild);
+            }
+            return filteredGuilds;
+        } catch (Exception e) {
+            log.error("Gagal mengambil daftar guild user {}", userId, e);
+            return new ArrayList<>();
+        }
+    }
+
+    @Cacheable(value = "discord_guild", key = "#guildId")
+    public Map<String, Object> getGuild(String guildId) {
+        Map<String, Object> guild = new HashMap<>();
+        guild.put("info", retrieveGuild(guildId));
+        guild.put("channels", retrieveGuildChannels(guildId));
+        guild.put("clientMember", retrieveGuildClientMember(guildId));
+        guild.put("roles", retrieveGuildRoles(guildId));
+        return guild;
+    }
+
+    @Cacheable(value = "discord_guilds", key = "'global_list'")
+    public List<Map<String, Object>> getBotGuilds() {
+        return retrieveClientGuilds();
+    }
+
+    @CachePut(value = "discord_guilds", key = "'global_list'")
+    public List<Map<String, Object>> fetchAndCacheBotGuilds() {
+        return retrieveClientGuilds();
+    }
+
+    public boolean isUserEligible(String userId, String guildId, String accessToken) {
+        List<Map<String, Object>> userGuilds = getUserGuilds(userId, accessToken);
+        return userGuilds.stream().anyMatch(g -> guildId.equals(g.get("id").toString()));
+    }
+
+    /**
+     * Kirim pesan generik ke sebuah channel via REST (bukan lewat gateway/shard
+     * bot) - dipakai NotificationCheckScheduler buat kirim alert video/live
+     * baru. `content` dan `embed` independen, boleh dikombinasikan (mis. teks
+     * custom sebagai content SEKALIGUS embed kaya di bawahnya), sesuai
+     * dokumentasi Discord (1 pesan boleh punya content + embeds bersamaan).
+     * Return true/false (bukan throw) supaya scheduler bisa lanjut ke
+     * feed berikutnya walau 1 pengiriman gagal (channel dihapus, bot di-kick, dll).
+     *
+     * @param content isi field `content` (plain text pesan) - null kalau tidak perlu.
+     * @param embed   objek embed penuh siap-kirim (author/thumbnail/fields/image/footer/timestamp/dll,
+     *                lihat NotificationCheckScheduler#buildYoutubeEmbed) - null kalau tidak perlu embed.
+     */
+    public boolean sendChannelMessage(String channelId, String content, Map<String, Object> embed) {
+        Map<String, Object> body = new HashMap<>();
+        if (content != null) body.put("content", content);
+        if (embed != null) body.put("embeds", List.of(embed));
+
+        try {
+            discordRateLimiter.acquireGlobalBotSlot().then(webClient.post()
+                    .uri("/channels/{channelId}/messages", channelId)
+                    .header("Authorization", "Bot " + token)
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                    .transform(this::withRetry))
+                    .block(CALL_TIMEOUT);
+            return true;
+        } catch (Exception e) {
+            log.error("Gagal mengirim pesan notifikasi ke channel {}", channelId, e);
+            return false;
+        }
+    }
+
+    /** Profil bot Glitchtrap sendiri (/users/@me pakai Bot token) - sumber avatar buat icon author embed notifikasi. Di-cache lama (lihat CacheConfig) karena avatar bot praktis statis & method ini ada di hot path scheduler notifikasi. */
+    @Cacheable(value = "discord_bot_user", key = "'self'")
+    public Map<String, Object> getBotUser() {
+        try {
+            return discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                    .uri("/users/@me")
+                    .header("Authorization", "Bot " + token)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                    .transform(this::withRetry))
+                    .block(CALL_TIMEOUT);
+        } catch (Exception e) {
+            log.error("Gagal mengambil profil bot Glitchtrap sendiri", e);
+            return null;
+        }
+    }
+
+    /** Rakit URL CDN avatar bot Glitchtrap - fallback ke avatar default Discord kalau bot belum pernah set avatar custom / gagal diambil. */
+    public String getBotAvatarUrl() {
+        Map<String, Object> botUser = getBotUser();
+        if (botUser == null || botUser.get("id") == null) {
+            return "https://cdn.discordapp.com/embed/avatars/0.png";
+        }
+        Object avatarHash = botUser.get("avatar");
+        if (avatarHash == null) {
+            return "https://cdn.discordapp.com/embed/avatars/0.png";
+        }
+        return "https://cdn.discordapp.com/avatars/" + botUser.get("id") + "/" + avatarHash + ".png";
+    }
+
+    public void modifyClientNickname(String guildId, String newNickname) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("nick", newNickname);
+
+        Map<String, Object> updatedMember;
+        try {
+            updatedMember = discordRateLimiter.acquireGlobalBotSlot().then(webClient.patch()
+                    .uri("/guilds/{guildId}/members/@me", guildId)
+                    .header("Authorization", "Bot " + token)
+                    .bodyValue(body)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                    .transform(this::withRetry))
+                    .block(CALL_TIMEOUT);
+        } catch (Exception e) {
+            log.error("Gagal mengubah nickname bot di guild {}", guildId, e);
+            return;
+        }
+
+        if (updatedMember == null) return;
+        try {
+            updateCachedClientMember(guildId, updatedMember);
+        } catch (Exception e) {
+            log.error("Gagal memperbarui cache clientMember untuk guild {}", guildId, e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void updateCachedClientMember(String guildId, Map<String, Object> updatedMember) {
+        Cache cache = cacheManager.getCache("discord_guild");
+        if (cache == null) return;
+
+        Cache.ValueWrapper wrapper = cache.get(guildId);
+        Map<String, Object> cachedGuild;
+
+        if (wrapper != null && wrapper.get() != null) {
+            cachedGuild = new HashMap<>((Map<String, Object>) wrapper.get());
+        } else {
+            cachedGuild = new HashMap<>();
+            cachedGuild.put("info", retrieveGuild(guildId));
+            cachedGuild.put("channels", retrieveGuildChannels(guildId));
+            cachedGuild.put("roles", retrieveGuildRoles(guildId));
+        }
+
+        cachedGuild.put("clientMember", updatedMember);
+        cache.put(guildId, cachedGuild);
+    }
+
+    private Map<String, Object> retrieveGuild(String guildId) {
+        return discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                .uri("/guilds/{guildId}?with_counts=true", guildId)
+                .header("Authorization", "Bot " + token)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .transform(this::withRetry))
+                .onErrorResume(e -> {
+                    log.error("Gagal mengambil info guild {}", guildId, e);
+                    return Mono.empty();
+                })
+                .block(CALL_TIMEOUT);
+    }
+
+    private Map<String, Object> retrieveGuildClientMember(String guildId) {
+        return discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                .uri("/guilds/{guildId}/members/{clientId}", guildId, clientId)
+                .header("Authorization", "Bot " + token)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .transform(this::withRetry))
+                .onErrorResume(e -> {
+                    log.error("Gagal mengambil client member guild {}", guildId, e);
+                    return Mono.empty();
+                })
+                .block(CALL_TIMEOUT);
+    }
+
+    private List<Map<String, Object>> retrieveGuildChannels(String guildId) {
+        return discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                .uri("/guilds/{guildId}/channels", guildId)
+                .header("Authorization", "Bot " + token)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
+                .transform(this::withRetry))
+                .onErrorResume(e -> {
+                    log.error("Gagal mengambil channels guild {}", guildId, e);
+                    return Mono.empty();
+                })
+                .block(CALL_TIMEOUT);
+    }
+
+    private List<Map<String, Object>> retrieveGuildRoles(String guildId) {
+        return discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                .uri("/guilds/{guildId}/roles", guildId)
+                .header("Authorization", "Bot " + token)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
+                .transform(this::withRetry))
+                .onErrorResume(e -> {
+                    log.error("Gagal mengambil roles guild {}", guildId, e);
+                    return Mono.empty();
+                })
+                .block(CALL_TIMEOUT);
+    }
+
+    private List<Map<String, Object>> retrieveGuilds(String accessToken) {
+        try {
+            List<Map<String, Object>> result = webClient.get()
+                    .uri("/users/@me/guilds")
+                    .header("Authorization", "Bearer " + accessToken)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
+                    .transform(this::withRetry)
+                    .block(CALL_TIMEOUT);
+            return result != null ? result : List.of();
+        } catch (Exception e) {
+            log.error("Gagal mengambil guild milik user", e);
+            return List.of();
+        }
+    }
+
+    /**
+     * with_counts=true - minta Discord sisipin approximate_member_count &
+     * approximate_presence_count per guild. Dipakai AdminController buat
+     * hitung "Total pengguna" (jumlah member across semua server bot) - kalau
+     * nggak dikasih true, field itu nggak ikut dikirim Discord sama sekali.
+     * Aman ditambahin di sini (bukan bikin method terpisah) - konsumen lama
+     * yang nggak butuh field ini (guildsClient() di UserController) tetap
+     * jalan normal, cuma dapet field ekstra yang nggak mereka pakai.
+     */
+    private List<Map<String, Object>> retrieveClientGuilds() {
+        try {
+            List<Map<String, Object>> result = discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                    .uri("/users/@me/guilds?with_counts=true")
+                    .header("Authorization", "Bot " + token)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<List<Map<String, Object>>>() {})
+                    .transform(this::withRetry))
+                    .block(CALL_TIMEOUT);
+            return result != null ? result : List.of();
+        } catch (Exception e) {
+            log.error("Gagal mengambil guild milik bot", e);
+            return List.of();
+        }
+    }
+
+    private <T> Mono<T> withRetry(Mono<T> mono) {
+        return mono.retryWhen(Retry.from(retrySignals -> retrySignals
+                .zipWith(Flux.range(1, Integer.MAX_VALUE), (signal, attempt) -> {
+                    if (attempt > 3) {
+                        throw Exceptions.propagate(signal.failure());
+                    }
+                    return Tuples.of(signal.failure(), attempt);
+                })
+                .flatMap(tuple -> {
+                    Throwable error = tuple.getT1();
+                    int attempt = tuple.getT2();
+
+                    if (error instanceof WebClientResponseException wcre && wcre.getStatusCode().value() == 429) {
+                        String retryAfterHeader = wcre.getHeaders().getFirst("Retry-After");
+                        double retryAfterSeconds = retryAfterHeader != null ? Double.parseDouble(retryAfterHeader) : 1.0;
+                        log.warn("Kena 429 dari Discord, menunggu {} detik sesuai Retry-After", retryAfterSeconds);
+                        return Mono.delay(Duration.ofMillis((long) (retryAfterSeconds * 1000)));
+                    }
+
+                    long backoffMillis = Math.min(200L * (1L << (attempt - 1)), 2000L);
+                    log.warn("Retry ke-{} panggilan Discord API setelah error: {}", attempt, error.getMessage());
+                    return Mono.delay(Duration.ofMillis(backoffMillis));
+                })
+        ));
+    }
+}

@@ -1,0 +1,88 @@
+server: # REST and WS server
+  port: 2333
+  address: 0.0.0.0
+
+lavalink:
+  plugins:
+  - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.3.0"
+    repository: "https://maven.lavalink.dev/releases"
+  - dependency: "dev.lavalink.youtube:youtube-plugin:42cc5a2042f31dba3fdc523618ef380a1a8bb79d"
+    snapshot: true
+
+  server:
+    password: "${LAVALINK_AUTH:youshallnotpass}" # Ubah password ini untuk keamanan
+    sources:
+      youtube: false # Dimatikan di sini karena kita menggunakan YouTube Plugin di atas
+      bandcamp: true
+      soundcloud: true # SoundCloud diaktifkan di sini
+      twitch: true
+      vimeo: true
+      http: true
+      local: false
+    filters:
+      volume: true
+      equalizer: true
+      karas: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      distortion: true
+      rotation: true
+      channelMix: true
+      lowPass: true
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    opusEncodingQuality: 10
+    resamplingQuality: LOW
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    youtubePlaylistLoadLimit: 6
+    playerUpdateInterval: 1
+    youtubeSearchEnabled: true
+    soundcloudSearchEnabled: true
+    gc-warnings: true
+
+metrics:
+  prometheus:
+  enabled: false
+  endpoint: /metrics
+
+plugins:
+  lavasrc:
+    providers:
+      - "ytsearch:\"%ISRC%\""
+      - "ytsearch:%QUERY%"
+    sources:
+      spotify: true
+      applemusic: false
+      deezer: false
+      yandexmusic: false
+      flowerytts: false
+      youtube: false
+    spotify:
+      clientId: "${SPOTIFY_CLIENT_ID}"
+      clientSecret: "${SPOTIFY_CLIENT_SECRET}"
+      countryCode: "US"
+      playlistLoadLimit: 6
+      albumLoadLimit: 6
+
+  youtube:
+    enabled: true
+    allowSearch: true
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    remoteCipher:
+      url: "http://yt-cipher:9999"
+      password: "GANTI_DENGAN_PASSWORD_RAHASIA"
+      userAgent: "lavalink"
+    logging:
+      level:
+        dev.lavalink.youtube.http.YoutubeOauth2Handler: INFO
+    clients:
+      - "WEB"
+      - "MWEB"
+      - "WEBEMBEDDED"
+      - "ANDROID_MUSIC"
+      - "ANDROID_VR"
+      - "TV"
+      - "TVHTML5_SIMPLY"

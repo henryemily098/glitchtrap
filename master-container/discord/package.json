@@ -1,0 +1,18 @@
+{
+  "name": "master",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "app.js",
+  "scripts": {
+    "start": "nodemon app.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "discord-cross-hosting": "^2.4.0",
+    "dotenv": "^17.4.2",
+    "nodemon": "^3.1.14"
+  }
+}

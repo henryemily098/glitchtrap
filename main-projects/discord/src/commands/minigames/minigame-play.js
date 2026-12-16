@@ -1,0 +1,41 @@
+const { reply, errorEmbed, getArg } = require("../../utils/commandHelper");
+const { resolveMinigameForGuild, buildAutocompleteSuggestions, buildPlayReply } = require("../../utils/minigames");
+const { t } = require("../../utils/i18n");
+
+module.exports = {
+    data: {
+        name: "minigame-play",
+        description: "Mainkan sebuah minigame",
+        featureFlag: "minigames_enabled",
+        options: [
+            {
+                name: "nama",
+                description: "Minigame yang mau dimainkan",
+                type: 3, // STRING
+                required: true,
+                autocomplete: true // lihat catatan di minigame-info.js
+            }
+        ]
+    },
+    async autocomplete(interaction) {
+        const focused = interaction.options.getFocused();
+        const suggestions = await buildAutocompleteSuggestions(interaction.guildId, focused);
+        await interaction.respond(suggestions).catch(() => {});
+    },
+    async run(source, args, type, lang) {
+        const query = getArg(source, args, type, "nama", 0);
+        const { game, status } = await resolveMinigameForGuild(query, source.guildId);
+
+        if (status === "not_found") {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "minigames.notFound", { query: query ?? "" }))] });
+        }
+        if (status === "disabled_guild") {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "minigames.disabled", { name: game.name }))] });
+        }
+
+        const { payload, onSent } = await buildPlayReply(game, source, lang);
+        const sentMessage = await reply(source, type, payload);
+        if (onSent && sentMessage) await onSent(sentMessage);
+        return sentMessage;
+    }
+};

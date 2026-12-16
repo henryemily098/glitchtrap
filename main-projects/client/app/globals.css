@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@import "flowbite-react/plugin/tailwindcss";
+@source "../.flowbite-react/class-list.json";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* Custom Scrollbar untuk Antrean Musik Cyberpunk */
+.custom-scrollbar-cyber {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 68, 68, 0.2) transparent;
+}
+
+.custom-scrollbar-cyber::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar-cyber::-webkit-scrollbar-track {
+  background: rgba(10, 10, 10, 0.4);
+  border-radius: 6px;
+}
+
+.custom-scrollbar-cyber::-webkit-scrollbar-thumb {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(38, 38, 38, 1); /* Menyesuaikan border-neutral-800 */
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.custom-scrollbar-cyber::-webkit-scrollbar-thumb:hover {
+  background: rgba(239, 68, 68, 0.5);
+}

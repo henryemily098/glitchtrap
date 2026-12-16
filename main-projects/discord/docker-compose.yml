@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  tinyproxy-discord:
+    build:
+      context: ../../tinyproxy
+      dockerfile: Dockerfile
+    container_name: ip-proxy
+    restart: unless-stopped
+    networks:
+      - discord-glitchtrap-network
+
+  proxy-gateway-discord:
+    build:
+      context: ../../proxy-gateway
+      dockerfile: Dockerfile
+    container_name: proxy-gateway-discord
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      - tinyproxy-discord
+    networks:
+      - discord-glitchtrap-network
+
+  yt-cipher:
+    build:
+      context: ../../yt-cipher
+      dockerfile: Dockerfile
+    container_name: yt-cipher
+    restart: unless-stopped
+    environment:
+      - PORT=9999
+      - API_TOKEN=GANTI_DENGAN_PASSWORD_RAHASIA
+      - OVERRIDE_SCRIPT_VARIANT=IAS
+    expose:
+      - "9999"
+    networks:
+      - discord-glitchtrap-network
+
+  lavalink-discord:
+    build:
+      context: ../../lavalink
+      dockerfile: Dockerfile
+    container_name: lavalink-discord
+    env_file:
+      - .env
+    entrypoint: ["java", "-Dhttp.proxyHost=proxy-gateway-discord", "-Dhttp.proxyPort=8080", "-Dhttps.proxyHost=proxy-gateway-discord", "-Dhttps.proxyPort=8080", "-jar", "Lavalink.jar"]
+    restart: unless-stopped
+    depends_on:
+      - proxy-gateway-discord
+      - yt-cipher
+    networks:
+      - discord-glitchtrap-network
+
+  discord-worker-1:
+    build:
+      context: . # Maksudnya: Build menggunakan Dockerfile di folder worker saat ini
+      dockerfile: Dockerfile
+    container_name: discord-worker-1
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      - lavalink-discord
+    networks:
+      - discord-glitchtrap-network
+      - master-glitchtrap-network
+      - database-glitchtrap-network
+  
+  discord-worker-2:
+    build:
+      context: . # Maksudnya: Build menggunakan Dockerfile di folder worker saat ini
+      dockerfile: Dockerfile
+    container_name: discord-worker-2
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      - lavalink-discord
+      - discord-worker-1
+    networks:
+      - discord-glitchtrap-network
+      - master-glitchtrap-network
+      - database-glitchtrap-network
+
+networks:
+  discord-glitchtrap-network:
+    driver: bridge
+  master-glitchtrap-network:
+    name: master-glitchtrap-network
+    external: true
+  database-glitchtrap-network:
+    name: database-glitchtrap-network
+    external: true
