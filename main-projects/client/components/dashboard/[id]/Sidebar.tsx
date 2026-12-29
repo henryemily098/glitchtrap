@@ -15,7 +15,8 @@ import {
     BsList, 
     BsX,
     BsStar,
-    BsPersonPlus, // <-- Import ikon baru untuk Welcome & Goodbye
+    BsPersonPlus,
+    BsMegaphone,
     BsChevronUp,
     BsChevronDown
 } from "react-icons/bs";
@@ -49,6 +50,7 @@ export default function Sidebar({ serverId, serverData, lang }: SidebarServerPro
                 { name: lang === "id" ? "Sistem Level" : "Leveling System", path: `/dashboard/${serverId}/leveling`, icon: BsBarChartLine },
                 { name: lang === "id" ? "Starboard" : "Starboard", path: `/dashboard/${serverId}/starboard`, icon: BsStar },
                 { name: lang === "id" ? "Notifikasi" : "Notification", path: `/dashboard/${serverId}/notification`, icon: BsBell },
+                { name: lang === "id" ? "Pengumuman" : "Announcement", path: `/dashboard/${serverId}/announcement`, icon: BsMegaphone },
             ]
         },
         {

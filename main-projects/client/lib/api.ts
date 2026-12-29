@@ -131,9 +131,19 @@ export const api = {
   // (member server, bahkan yang belum login) - jadi TIDAK butuh token, sama
   // seperti getPublicLeaderboard di bawah.
   getPublicMinigames: (guildId: string) => apiFetch<any>(`/public/minigames/${guildId}`, {}),
+  // Publik - dipakai halaman /player/:id (read-only player & queue).
+  getPublicMusic: (guildId: string) => apiFetch<any>(`/public/music/${encodeURIComponent(guildId)}`, {}),
   getNotificationFeeds: (token: string, guildId: string) => apiFetch<{ feeds: any[] }>(`/notification/${guildId}`, { token }),
   createNotificationFeed: (token: string, guildId: string, body: unknown) => apiFetch<any>(`/notification/${guildId}`, { method: "POST", token, body }),
   deleteNotificationFeed: (token: string, guildId: string, feedId: number) => apiFetch<void>(`/notification/${guildId}/${feedId}`, { method: "DELETE", token }),
+  sendAnnouncement: (token: string, guildId: string, formData: FormData) =>
+    apiFetch<any>(`/announcement/${guildId}/send`, { method: "POST", token, body: formData }),
+  getAnnouncementHistory: (token: string, guildId: string, page = 0, size = 10) =>
+    apiFetch<any>(`/announcement/${guildId}/history?page=${page}&size=${size}`, { token }),
+  getAnnouncementMessage: (token: string, guildId: string, announcementId: number) =>
+    apiFetch<any>(`/announcement/${guildId}/${announcementId}/message`, { token }),
+  deleteAnnouncement: (token: string, guildId: string, announcementId: number) =>
+    apiFetch<void>(`/announcement/${guildId}/${announcementId}`, { method: "DELETE", token }),
   searchMusic: (token: string, guildId: string, query: string) => apiFetch<any[]>(`/music/${guildId}/search?q=${encodeURIComponent(query)}`, { token }),
   sendMusicAction: (token: string, guildId: string, action: string, payload?: unknown) => apiFetch<void>(`/music/${guildId}/action`, { method: "POST", token, body: { action, payload } }),
   getAuthorizeUrl: () => apiFetch<string>("/auth", { responseType: "text" }),

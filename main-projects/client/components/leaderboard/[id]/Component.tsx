@@ -40,7 +40,6 @@ interface PublicLeaderboardProps {
 const content = {
     en: {
         eyebrow: "PUBLIC_LEADERBOARD_NODE",
-        subtitle: "Anyone can view this leaderboard, even non-members.",
         members: "tracked members",
         rank: "RANK",
         user: "ENTITY",
@@ -57,7 +56,6 @@ const content = {
     },
     id: {
         eyebrow: "SIMPUL_LEADERBOARD_PUBLIK",
-        subtitle: "Leaderboard ini bisa dilihat siapa saja, termasuk yang bukan anggota.",
         members: "anggota tercatat",
         rank: "PERINGKAT",
         user: "ENTITAS",
@@ -134,7 +132,6 @@ export default function Component({ user, serverId, initialLang, initialPage, in
                     </div>
 
                     <h1 className="text-2xl font-bold text-white tracking-tight">{guildName}</h1>
-                    <p className="text-xs text-gray-500 font-sans">{t.subtitle}</p>
 
                     <div className="inline-flex items-center gap-1.5 text-[11px] text-gray-400 mt-1">
                         <BsPeopleFill className="w-3 h-3 text-purple-400" />
