@@ -649,4 +649,119 @@ public class DiscordService {
                 .transform(this::withRetry))
                 .block(CALL_TIMEOUT);
     }
+
+    /**
+     * Kirim pesan plain-text (opsional dengan maksimal 2 gambar) ke channel Discord
+     * menggunakan Bot token.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> sendChannelMessage(
+            String channelId,
+            String messageContent,
+            List<org.springframework.web.multipart.MultipartFile> images,
+            boolean allowEveryone,
+            List<String> allowedRoleIds
+    ) {
+        if (channelId == null || !channelId.matches("\\d{5,30}")) {
+            throw new IllegalArgumentException("Channel ID tidak valid.");
+        }
+
+        org.springframework.http.client.MultipartBodyBuilder builder = new org.springframework.http.client.MultipartBodyBuilder();
+
+        Map<String, Object> payload = new HashMap<>();
+        if (messageContent != null && !messageContent.isEmpty()) {
+            payload.put("content", messageContent);
+        }
+
+        Map<String, Object> allowedMentions = new HashMap<>();
+        List<String> parseList = new ArrayList<>();
+        if (allowEveryone) {
+            parseList.add("everyone");
+        }
+        allowedMentions.put("parse", parseList);
+        if (allowedRoleIds != null && !allowedRoleIds.isEmpty()) {
+            allowedMentions.put("roles", allowedRoleIds);
+        }
+        payload.put("allowed_mentions", allowedMentions);
+
+        try {
+            String payloadJson = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(payload);
+            builder.part("payload_json", payloadJson, MediaType.APPLICATION_JSON);
+
+            if (images != null) {
+                for (int i = 0; i < images.size(); i++) {
+                    org.springframework.web.multipart.MultipartFile file = images.get(i);
+                    if (file == null || file.isEmpty()) continue;
+
+                    String originalName = file.getOriginalFilename();
+                    String safeFilename = (originalName != null && !originalName.isBlank())
+                            ? originalName.replaceAll("[^a-zA-Z0-9._-]", "_")
+                            : "image_" + i + ".png";
+                    String contentType = (file.getContentType() != null && !file.getContentType().isBlank())
+                            ? file.getContentType()
+                            : MediaType.APPLICATION_OCTET_STREAM_VALUE;
+
+                    byte[] bytes = file.getBytes();
+                    org.springframework.core.io.ByteArrayResource resource = new org.springframework.core.io.ByteArrayResource(bytes) {
+                        @Override
+                        public String getFilename() {
+                            return safeFilename;
+                        }
+                    };
+                    builder.part("files[" + i + "]", resource, MediaType.parseMediaType(contentType))
+                            .filename(safeFilename);
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Gagal menyiapkan payload pengumuman: " + e.getMessage(), e);
+        }
+
+        return discordRateLimiter.acquireGlobalBotSlot().then(webClient.post()
+                .uri("/channels/{channelId}/messages", channelId)
+                .header("Authorization", "Bot " + token)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .transform(this::withRetry))
+                .block(Duration.ofSeconds(30));
+    }
+
+    /** Ambil satu pesan dari channel Discord (returns null jika 404/sudah dihapus). */
+    public Map<String, Object> getChannelMessage(String channelId, String messageId) {
+        if (channelId == null || !channelId.matches("\\d{5,30}") ||
+                messageId == null || !messageId.matches("\\d{5,30}")) {
+            return null;
+        }
+        try {
+            return discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                    .uri("/channels/{channelId}/messages/{messageId}", channelId, messageId)
+                    .header("Authorization", "Bot " + token)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                    .transform(this::withRetry))
+                    .block(CALL_TIMEOUT);
+        } catch (WebClientResponseException.NotFound e) {
+            return null;
+        }
+    }
+
+    /** Hapus satu pesan dari channel Discord (mengabaikan 404 jika sudah dihapus manual). */
+    public void deleteChannelMessage(String channelId, String messageId) {
+        if (channelId == null || !channelId.matches("\\d{5,30}") ||
+                messageId == null || !messageId.matches("\\d{5,30}")) {
+            throw new IllegalArgumentException("Channel ID atau Message ID tidak valid.");
+        }
+        try {
+            discordRateLimiter.acquireGlobalBotSlot().then(webClient.delete()
+                    .uri("/channels/{channelId}/messages/{messageId}", channelId, messageId)
+                    .header("Authorization", "Bot " + token)
+                    .retrieve()
+                    .toBodilessEntity()
+                    .transform(this::withRetry))
+                    .block(CALL_TIMEOUT);
+        } catch (WebClientResponseException.NotFound ignored) {
+            // Pesan sudah dihapus manual di Discord
+        }
+    }
 }
