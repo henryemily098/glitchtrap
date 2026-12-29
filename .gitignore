@@ -4,3 +4,7 @@ notes.txt
 updates
 data-container
 .fake
+
+.env
+.env.*
+!.env.example
