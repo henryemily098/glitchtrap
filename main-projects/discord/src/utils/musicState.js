@@ -48,6 +48,7 @@ function buildStatePayload(client, player) {
             activeDj: null,
             voiceChannel: null,
             volume: 100,
+            loopMode: "off",
             queue: [],
             updatedAt: Date.now()
         };
@@ -65,6 +66,7 @@ function buildStatePayload(client, player) {
         activeDj: dj ? { username: dj.username, avatar: dj.avatarURL ?? null } : null,
         voiceChannel: voiceChannel ? voiceChannel.name : null,
         volume: player.volume ?? 100,
+        loopMode: ["off", "track", "queue"].includes(player.repeatMode) ? player.repeatMode : "off",
         queue: (player.queue?.tracks ?? []).map(serializeTrack),
         updatedAt: Date.now()
     };

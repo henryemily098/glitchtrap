@@ -26,6 +26,7 @@ export interface MusicStatus {
     activeDj: { username: string; avatar: string } | null;
     voiceChannel: string | null;
     volume: number;
+    loopMode?: "off" | "queue" | "track";
     queue: Track[];
     updatedAt?: number;
 }
@@ -44,6 +45,7 @@ const EMPTY_STATUS: MusicStatus = {
     activeDj: null,
     voiceChannel: null,
     volume: 100,
+    loopMode: "off",
     queue: []
 };
 

@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BsPlayFill, BsPauseFill, BsSkipEndFill, BsVolumeUpFill, BsBroadcast, BsPersonWorkspace } from "react-icons/bs"; // Icon pack disesuaikan
+import {
+    BsPlayFill,
+    BsPauseFill,
+    BsSkipEndFill,
+    BsVolumeUpFill,
+    BsBroadcast,
+    BsPersonWorkspace,
+    BsRepeat,
+    BsRepeat1
+} from "react-icons/bs";
 import { MusicStatus } from "./Component";
 
 interface PlayerProps {
@@ -11,9 +20,41 @@ interface PlayerProps {
     isConnected: boolean;
 }
 
+type LoopMode = "off" | "queue" | "track";
+
+const LOOP_ORDER: LoopMode[] = ["off", "queue", "track"];
+
 const content = {
-    en: { nowPlaying: "NOW PLAYING", djTitle: "ACTIVE DJ/PRODUCER", voiceChannel: "VOICE ENCRYPTED CHANNEL", stopped: "MATRIX IDLE - NO TRACK PLAYING", noDj: "STANDBY", noChannel: "DISCONNECTED", live: "STREAM_ACTIVE", offline: "STREAM_OFFLINE" },
-    id: { nowPlaying: "SEDANG DIPUTAR", djTitle: "DJ AKTIF / PRODUSER", voiceChannel: "SALURAN SUARA TERENKRIPSI", stopped: "MATRIKS IDLE - TIDAK ADA LAGU", noDj: "TIDAK ADA", noChannel: "TERPUTUS", live: "STREAM_ACTIVE", offline: "STREAM_TERPUTUS" }
+    en: {
+        nowPlaying: "NOW PLAYING",
+        djTitle: "ACTIVE DJ/PRODUCER",
+        voiceChannel: "VOICE ENCRYPTED CHANNEL",
+        stopped: "MATRIX IDLE - NO TRACK PLAYING",
+        noDj: "STANDBY",
+        noChannel: "DISCONNECTED",
+        live: "STREAM_ACTIVE",
+        offline: "STREAM_OFFLINE",
+        loop: {
+            off: "Loop: Off",
+            queue: "Loop: Queue",
+            track: "Loop: Track"
+        }
+    },
+    id: {
+        nowPlaying: "SEDANG DIPUTAR",
+        djTitle: "DJ AKTIF / PRODUSER",
+        voiceChannel: "SALURAN SUARA TERENKRIPSI",
+        stopped: "MATRIKS IDLE - TIDAK ADA LAGU",
+        noDj: "TIDAK ADA",
+        noChannel: "TERPUTUS",
+        live: "STREAM_ACTIVE",
+        offline: "STREAM_TERPUTUS",
+        loop: {
+            off: "Loop: Mati",
+            queue: "Loop: Antrean",
+            track: "Loop: 1 Lagu"
+        }
+    }
 };
 
 // Hitung konversi detik/menit dari timestamp milidetik Lavalink
@@ -59,6 +100,27 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
     // dari server, tapi TIDAK memicu request baru tiap kali server broadcast.
     const [displayVolume, setDisplayVolume] = useState(status.volume);
     useEffect(() => setDisplayVolume(status.volume), [status.volume]);
+
+    // Mode loop lokal supaya responsif saat diklik, tetap disinkronkan dari
+    // broadcast WebSocket bot (termasuk ketika berubah lewat command /loop).
+    const [displayLoopMode, setDisplayLoopMode] = useState<LoopMode>(status.loopMode ?? "off");
+    useEffect(() => {
+        setDisplayLoopMode(status.loopMode ?? "off");
+    }, [status.loopMode]);
+
+    const handleCycleLoop = () => {
+        const currentIndex = LOOP_ORDER.indexOf(displayLoopMode);
+        const nextMode = LOOP_ORDER[(currentIndex + 1) % LOOP_ORDER.length];
+        setDisplayLoopMode(nextMode);
+        onAction("LOOP", { mode: nextMode });
+    };
+
+    const loopButtonStyle =
+        displayLoopMode === "track"
+            ? "bg-amber-600/20 border-amber-500/60 text-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.25)]"
+            : displayLoopMode === "queue"
+            ? "bg-red-600/20 border-red-500/60 text-red-400 shadow-[0_0_10px_rgba(239,68,68,0.25)]"
+            : "bg-neutral-950 border-neutral-800 hover:border-neutral-700 hover:text-white text-gray-400";
 
     return (
         <div className="p-4 md:p-6 bg-neutral-900/30 border border-neutral-900 rounded-xl space-y-5 md:space-y-6">
@@ -159,6 +221,20 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
                         className="p-2 md:p-2.5 rounded-full bg-neutral-950 border border-neutral-800 hover:border-neutral-700 hover:text-white text-gray-400 transition-all disabled:opacity-40 cursor-pointer shrink-0"
                     >
                         <BsSkipEndFill className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleCycleLoop}
+                        disabled={!track}
+                        title={t.loop[displayLoopMode]}
+                        aria-label={t.loop[displayLoopMode]}
+                        className={`p-2 md:p-2.5 rounded-full border transition-all disabled:opacity-40 cursor-pointer shrink-0 ${loopButtonStyle}`}
+                    >
+                        {displayLoopMode === "track" ? (
+                            <BsRepeat1 className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                        ) : (
+                            <BsRepeat className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                        )}
                     </button>
                 </div>
 
