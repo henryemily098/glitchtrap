@@ -4,7 +4,11 @@ const {
 } = require("discord-cross-hosting");
 
 const PORT = process.env.MASTER_PORT || 4444;
-const AUTH_TOKEN = process.env.AUTH_TOKEN || 1234;
+const AUTH_TOKEN = process.env.AUTH_TOKEN;
+if (!AUTH_TOKEN) {
+    // Tanpa token acak, siapa pun yang bisa menjangkau port bridge bisa broadcastEval.
+    throw new Error("AUTH_TOKEN wajib diisi di .env (samakan dengan milik worker)");
+}
 const TOKEN = process.env.TOKEN;
 
 const server = new Bridge({

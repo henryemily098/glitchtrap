@@ -1,0 +1,90 @@
+services:
+  yt-cipher:
+    build:
+      # Pemecah signature YouTube, dipin ke commit upstream (14 Des 2026).
+      context: https://github.com/kikkia/yt-cipher.git#3f3b8b43abfe6b2bfff485ff87c68063e1b03347
+      target: node
+    container_name: yt-cipher
+    restart: unless-stopped
+    environment:
+      - PORT=9999
+      - API_TOKEN=${YT_CIPHER_TOKEN:?Isi YT_CIPHER_TOKEN di .env}
+      - OVERRIDE_PLAYER_VARIANT=IAS
+    expose:
+      - "9999"
+    networks:
+      - discord-glitchtrap-network
+
+  # Catatan: proxy-gateway + tinyproxy tidak lagi dipakai Lavalink. Flag
+  # -Dhttp.proxyHost yang dulu ternyata tidak pernah dipakai Lavalink.
+  lavalink-discord:
+    build:
+      context: ../../lavalink
+      dockerfile: Dockerfile
+    container_name: lavalink-discord
+    env_file:
+      - .env
+    environment:
+      - LAVALINK_AUTH=${LAVALINK_AUTH:?Isi LAVALINK_AUTH di .env}
+      - YT_CIPHER_TOKEN=${YT_CIPHER_TOKEN:?Isi YT_CIPHER_TOKEN di .env}
+    volumes:
+      - lavalink_discord_plugins:/opt/Lavalink/plugins
+    restart: unless-stopped
+    depends_on:
+      - yt-cipher
+    networks:
+      - discord-glitchtrap-network
+
+  discord-worker-1:
+    build:
+      context: . # Maksudnya: Build menggunakan Dockerfile di folder worker saat ini
+      dockerfile: Dockerfile
+    container_name: discord-worker-1
+    env_file:
+      - .env
+    environment:
+      # Langsung ke backend lewat jaringan Docker (nginx memblokir /internal).
+      - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://spring-app-1:3001}
+      # Object storage dari dalam jaringan, untuk gambar welcome card.
+      - MINIO_INTERNAL_URL=${MINIO_INTERNAL_URL:-http://object-storage:9000}
+    restart: unless-stopped
+    depends_on:
+      - lavalink-discord
+    networks:
+      - discord-glitchtrap-network
+      - master-glitchtrap-network
+      - database-glitchtrap-network
+  
+  discord-worker-2:
+    build:
+      context: . # Maksudnya: Build menggunakan Dockerfile di folder worker saat ini
+      dockerfile: Dockerfile
+    container_name: discord-worker-2
+    env_file:
+      - .env
+    environment:
+      # Langsung ke backend lewat jaringan Docker (nginx memblokir /internal).
+      - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://spring-app-1:3001}
+      # Object storage dari dalam jaringan, untuk gambar welcome card.
+      - MINIO_INTERNAL_URL=${MINIO_INTERNAL_URL:-http://object-storage:9000}
+    restart: unless-stopped
+    depends_on:
+      - lavalink-discord
+      - discord-worker-1
+    networks:
+      - discord-glitchtrap-network
+      - master-glitchtrap-network
+      - database-glitchtrap-network
+
+volumes:
+  lavalink_discord_plugins:
+
+networks:
+  discord-glitchtrap-network:
+    driver: bridge
+  master-glitchtrap-network:
+    name: master-glitchtrap-network
+    external: true
+  database-glitchtrap-network:
+    name: database-glitchtrap-network
+    external: true

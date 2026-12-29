@@ -15,7 +15,6 @@ export interface HardcodedGame {
     icon: string;    // Jalur ke file gambar ikon
     banner: string;  // Jalur ke file gambar banner
     enabled: boolean;
-    rewardXp: number;
 }
 
 interface MiniGamesConfig {

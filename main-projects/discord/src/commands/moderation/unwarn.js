@@ -1,5 +1,6 @@
+const { PermissionFlagsBits } = require("discord.js");
 const { getArg, reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { resolveTargetMember, isModerator } = require("../../utils/moderationHelper");
+const { resolveTargetMember, hasModPermission } = require("../../utils/moderationHelper");
 const { getWarnings, removeWarning } = require("../../utils/warnings");
 const { t } = require("../../utils/i18n");
 
@@ -17,12 +18,16 @@ module.exports = {
         const guild = source.guild;
         const invokerMember = source.member;
 
-        if (!(await isModerator(invokerMember, guild))) {
+        if (!(await hasModPermission(invokerMember, guild, PermissionFlagsBits.ModerateMembers))) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
         }
 
         const { userId, error } = await resolveTargetMember(source, args, type, lang);
         if (!userId) return reply(source, type, { embeds: [errorEmbed(source.client, error)] });
+
+        if (userId === invokerMember.id && guild.ownerId !== invokerMember.id) {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.cannotModerateSelf"))] });
+        }
 
         const numberRaw = getArg(source, args, type, "number", 1);
         const index = Number(numberRaw) - 1;

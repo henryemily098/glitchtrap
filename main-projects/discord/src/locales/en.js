@@ -197,5 +197,20 @@ module.exports = {
     "minigames.rps.resultWinner": "🏆 {winner} wins against {loser}!",
     "minigames.rps.choices.rock": "Rock",
     "minigames.rps.choices.paper": "Paper",
-    "minigames.rps.choices.scissors": "Scissors"
+    "minigames.rps.choices.scissors": "Scissors",
+    "music.sameVoiceRequired": "Join the same voice channel as the bot first.",
+    "music.skip.voted": "🗳️ Skip vote counted: **{votes}/{required}**. Others can vote with the same command.",
+    "music.skip.alreadyVoted": "You already voted to skip this song (**{votes}/{required}**).",
+    "music.play.unsafeUrl": "That link can't be played (only public web addresses are allowed).",
+    "music.missingVoicePermission": "I don't have permission to view, connect, or speak in that voice channel.",
+    "moderation.automod.profanity": "Your message was removed: it contains a blocked word.",
+    "moderation.automod.links": "Your message was removed: links are not allowed here.",
+    "moderation.automod.spam": "Your message was removed: you're sending messages too fast.",
+    "moderation.automod.caps": "Your message was removed: too many capital letters.",
+    "moderation.automod.logTitle": "🛡️ Auto-Mod",
+    "leveling.rewards.invalidRole": "That role can't be used as a reward (@everyone, bot-managed, and Administrator roles are not allowed).",
+    "leveling.rewards.roleTooHigh": "You can only set reward roles below your own highest role.",
+    "leveling.rewards.roleTooHighBot": "That role is above my highest role, so I can't assign it.",
+    "music.fallback.used": "⚠️ YouTube couldn't play **{title}**. Queued the SoundCloud version instead: **{replacement}**",
+    "music.fallback.failed": "⚠️ Couldn't play **{title}**."
 };

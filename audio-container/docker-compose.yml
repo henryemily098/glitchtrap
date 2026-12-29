@@ -1,0 +1,72 @@
+services:
+  tinyproxy:
+    build:
+      context: ../tinyproxy
+      dockerfile: Dockerfile
+    container_name: tinyproxy
+    restart: unless-stopped
+    networks:
+      - audio-internal-network
+
+  proxy-gateway:
+    build:
+      context: ../proxy-gateway
+      dockerfile: Dockerfile
+    container_name: proxy-gateway
+    env_file:
+      - .env
+    restart: unless-stopped
+    depends_on:
+      - tinyproxy
+    networks:
+      - audio-internal-network
+      - audio-glitchtrap-network
+
+  yt-cipher:
+    build:
+      # Pemecah signature YouTube, dipin ke commit upstream (14 Des 2026).
+      # Jangan pasang OVERRIDE_PLAYER_VARIANT: memaksa varian IAS memicu
+      # "a.addOnDisposeCallback is not a function" pada sebagian player.
+      context: https://github.com/kikkia/yt-cipher.git#3f3b8b43abfe6b2bfff485ff87c68063e1b03347
+      target: node
+    container_name: yt-cipher
+    restart: unless-stopped
+    environment:
+      - PORT=9999
+      - API_TOKEN=${YT_CIPHER_TOKEN:?Isi YT_CIPHER_TOKEN di .env}
+    expose:
+      - "9999"
+    networks:
+      - audio-internal-network
+
+  # Lavalink + yt-cipher + proxy-gateway berada dalam 1 stack "Audio Node".
+  # Hanya lavalink dan proxy-gateway yang diekspos ke audio-glitchtrap-network
+  # agar server & discord bisa mengaksesnya tanpa membuka tinyproxy/yt-cipher.
+  lavalink:
+    build:
+      context: ../lavalink
+      dockerfile: Dockerfile
+    container_name: lavalink
+    env_file:
+      - .env
+    environment:
+      - LAVALINK_AUTH=${LAVALINK_AUTH:?Isi LAVALINK_AUTH di .env}
+      - YT_CIPHER_TOKEN=${YT_CIPHER_TOKEN:?Isi YT_CIPHER_TOKEN di .env}
+    volumes:
+      - lavalink_plugins:/opt/Lavalink/plugins
+    restart: unless-stopped
+    depends_on:
+      - yt-cipher
+    networks:
+      - audio-internal-network
+      - audio-glitchtrap-network
+
+volumes:
+  lavalink_plugins:
+
+networks:
+  audio-internal-network:
+    driver: bridge
+  audio-glitchtrap-network:
+    name: audio-glitchtrap-network
+    driver: bridge

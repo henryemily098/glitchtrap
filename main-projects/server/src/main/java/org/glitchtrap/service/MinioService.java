@@ -110,7 +110,7 @@ public class MinioService {
             minioClient.putObject(PutObjectArgs.builder()
                     .bucket(bucket)
                     .object(objectKey)
-                    .stream(inputStream, file.getSize(), -1)
+                    .stream(inputStream, file.getSize(), -1L)
                     .contentType(contentType)
                     .build());
         } catch (Exception e) {
@@ -137,7 +137,31 @@ public class MinioService {
      */
     public String resolvePublicUrl(String storedValue) {
         if (storedValue == null || storedValue.isBlank()) return null;
-        if (storedValue.startsWith("http://") || storedValue.startsWith("https://")) return storedValue;
-        return cdnDomain + "/" + bucket + "/" + storedValue;
+        String objectKey = toObjectKey(storedValue);
+        if (objectKey != null) return cdnDomain + "/" + bucket + "/" + objectKey;
+        return storedValue; // URL eksternal
+    }
+
+    private static final java.util.regex.Pattern OBJECT_KEY =
+            java.util.regex.Pattern.compile("(welcome|goodbye)/\\d+/[\\w.-]+");
+
+    /**
+     * Object key milik bucket kita - baik tersimpan sebagai key, maupun sebagai URL
+     * publik penuh (data lama / nilai yang dikirim balik dashboard). Null kalau bukan.
+     */
+    public String toObjectKey(String value) {
+        if (value == null) return null;
+        String candidate = value;
+        if (value.startsWith("http://") || value.startsWith("https://")) {
+            try {
+                String path = java.net.URI.create(value).getPath();
+                String prefix = "/" + bucket + "/";
+                if (path == null || !path.startsWith(prefix)) return null;
+                candidate = path.substring(prefix.length());
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+        return OBJECT_KEY.matcher(candidate).matches() ? candidate : null;
     }
 }

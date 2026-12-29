@@ -1,6 +1,6 @@
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, PermissionFlagsBits } = require("discord.js");
 const { reply, errorEmbed } = require("../../utils/commandHelper");
-const { resolveTargetMember, isModerator } = require("../../utils/moderationHelper");
+const { resolveTargetMember, hasModPermission } = require("../../utils/moderationHelper");
 const { getWarnings } = require("../../utils/warnings");
 const { t } = require("../../utils/i18n");
 
@@ -17,7 +17,7 @@ module.exports = {
         const guild = source.guild;
         const invokerMember = source.member;
 
-        if (!(await isModerator(invokerMember, guild))) {
+        if (!(await hasModPermission(invokerMember, guild, PermissionFlagsBits.ModerateMembers))) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
         }
 
@@ -31,7 +31,8 @@ module.exports = {
 
         const description = warnings
             .map((w, i) => `**${i + 1}.** ${w.reason} - <@${w.moderatorId}> (<t:${Math.floor(w.timestamp / 1000)}:R>)`)
-            .join("\n");
+            .join("\n")
+            .slice(0, 4096);
 
         const embed = new EmbedBuilder()
             .setColor("#f39c12")

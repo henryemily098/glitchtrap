@@ -24,13 +24,19 @@ public class NotificationFeedService {
     @Value("${notification.max-feeds-per-platform}")
     private int maxFeedsPerPlatform;
 
-    public NotificationFeedService(NotificationFeedRepo notificationFeedRepo, YoutubeService youtubeService, TwitchService twitchService) {
+    private final DiscordService discordService;
+
+    public NotificationFeedService(NotificationFeedRepo notificationFeedRepo, YoutubeService youtubeService,
+                                   TwitchService twitchService, DiscordService discordService) {
+        this.discordService = discordService;
         this.notificationFeedRepo = notificationFeedRepo;
         this.youtubeService = youtubeService;
         this.twitchService = twitchService;
     }
 
     public enum CreateResult { SUCCESS, INVALID_INPUT, CHANNEL_NOT_FOUND, LIMIT_REACHED, DUPLICATE }
+
+    private static final int MAX_CUSTOM_MESSAGE_LENGTH = 1500;
     public record CreateOutcome(CreateResult result, NotificationFeedDto feed) {
         static CreateOutcome of(CreateResult result) { return new CreateOutcome(result, null); }
         static CreateOutcome success(NotificationFeedDto dto) { return new CreateOutcome(CreateResult.SUCCESS, dto); }
@@ -46,6 +52,14 @@ public class NotificationFeedService {
     @Transactional
     public CreateOutcome createFeed(String guildId, String platformRaw, String channelInput, String discordChannelId, String customMessage, String messageTypeRaw) {
         if (discordChannelId == null || discordChannelId.isBlank()) return CreateOutcome.of(CreateResult.INVALID_INPUT);
+
+        if (customMessage != null && customMessage.length() > MAX_CUSTOM_MESSAGE_LENGTH) {
+            throw new IllegalArgumentException("Pesan custom maksimal " + MAX_CUSTOM_MESSAGE_LENGTH + " karakter.");
+        }
+        // Tanpa cek ini, admin server A bisa membuat bot mengirim ke channel server B.
+        if (discordService.checkGuildChannel(guildId, discordChannelId) != DiscordService.ChannelCheck.VALID) {
+            throw new IllegalArgumentException("Channel Discord tujuan tidak ditemukan di server ini.");
+        }
 
         NotificationPlatform platform;
         try {

@@ -35,7 +35,6 @@ interface MusicClientProps {
     serverId: string;
     initialLang: "en" | "id";
     guildInfo: any;
-    token: string;
     wsBase: string;
 }
 
@@ -61,7 +60,7 @@ const content = {
     }
 };
 
-export default function MusicComponent({ user, serverId, initialLang, guildInfo, token, wsBase }: MusicClientProps) {
+export default function MusicComponent({ user, serverId, initialLang, guildInfo, wsBase }: MusicClientProps) {
     const [lang, setLang] = useState<"en" | "id">(initialLang);
     const t = content[lang];
 
@@ -73,10 +72,29 @@ export default function MusicComponent({ user, serverId, initialLang, guildInfo,
     const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const unmounted = useRef(false);
 
-    const connect = useCallback(() => {
+    // Ref supaya retry memanggil versi connect terbaru.
+    const connectRef = useRef<() => void>(() => {});
+
+    const scheduleReconnect = useCallback(() => {
+        if (unmounted.current) return;
+        const delay = Math.min(1000 * 2 ** reconnectAttempt.current, 30_000);
+        reconnectAttempt.current += 1;
+        if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+        reconnectTimer.current = setTimeout(() => connectRef.current(), delay);
+    }, []);
+
+    const connect = useCallback(async () => {
         if (unmounted.current || !wsBase) return;
 
-        const ws = new WebSocket(`${wsBase}/ws/music/${serverId}?token=${encodeURIComponent(token)}`);
+        // Tiket sekali pakai: diminta ulang setiap kali menyambung.
+        const ticket = await fetch(`/api/music/${serverId}/ticket`, { method: "POST" })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => data?.ticket as string | undefined)
+            .catch(() => undefined);
+        if (unmounted.current) return;
+        if (!ticket) return scheduleReconnect();
+
+        const ws = new WebSocket(`${wsBase}/ws/music/${serverId}?ticket=${encodeURIComponent(ticket)}`);
         wsRef.current = ws;
 
         ws.onopen = () => {
@@ -93,24 +111,26 @@ export default function MusicComponent({ user, serverId, initialLang, guildInfo,
         };
 
         ws.onclose = () => {
+            // Socket lama yang ditutup (ganti server) tidak boleh memicu retry.
+            if (wsRef.current !== ws) return;
             setWsConnected(false);
-            if (unmounted.current) return;
-            const delay = Math.min(1000 * 2 ** reconnectAttempt.current, 30_000);
-            reconnectAttempt.current += 1;
-            reconnectTimer.current = setTimeout(connect, delay);
+            scheduleReconnect();
         };
 
         ws.onerror = () => ws.close();
-    }, [serverId, token, wsBase]);
+    }, [serverId, wsBase, scheduleReconnect]);
 
     useEffect(() => {
         unmounted.current = false;
+        connectRef.current = connect;
         connect();
 
         return () => {
             unmounted.current = true;
             if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-            wsRef.current?.close();
+            const socket = wsRef.current;
+            wsRef.current = null;
+            socket?.close();
         };
     }, [connect]);
 

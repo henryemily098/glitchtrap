@@ -15,6 +15,7 @@ interface Settings {
     profanity_filter: boolean;
     anti_links: boolean;
     anti_spam: boolean;
+    caps_filter?: boolean;
     max_caps_percentage: number;
     log_channel_id: string;
     protected_channels: string[];
@@ -64,7 +65,8 @@ const content = {
         featureNames: {
             profanity_filter: "Filter Profanity / Bad Words",
             anti_links: "Block Invite Links & External URLs",
-            anti_spam: "Anti-Spam Protocol (Rapid Messages)"
+            anti_spam: "Anti-Spam Protocol (Rapid Messages)",
+            caps_filter: "Excessive Capital Letters Filter"
         },
         punishSection: "// AUTOMATIC_PUNISHMENTS",
         capsLabel: "Max Capital Letters (Caps Lock %)",
@@ -97,7 +99,8 @@ const content = {
         featureNames: {
             profanity_filter: "Filter Kata Kasar / Kotor",
             anti_links: "Blokir Tautan Undangan & URL Luar",
-            anti_spam: "Protokol Anti-Spam (Pesan Beruntun)"
+            anti_spam: "Protokol Anti-Spam (Pesan Beruntun)",
+            caps_filter: "Filter Huruf Kapital Berlebihan"
         },
         punishSection: "// HUKUMAN_OTOMATIS",
         capsLabel: "Batas Maksimal Huruf Kapital (Persen Caps)",
@@ -122,7 +125,14 @@ export default function Configuration({ serverId, initialData, initialLang }: Mo
     const t = content[initialLang];
     const [logChannel, setLogChannel] = useState(initialData.config.settings.log_channel_id);
     const [maxCaps, setMaxCaps] = useState(initialData.config.settings.max_caps_percentage);
-    const [punishments, setPunishments] = useState<PunishmentRule[]>(initialData.punishments || []);
+    const [punishments, setPunishments] = useState<PunishmentRule[]>(
+        // Backend mengirim "TIMEOUT"/"KICK"/"BAN"; UI memakai "Timeout"/"Kick"/"Ban".
+        (initialData.punishments || []).map((rule) => ({
+            ...rule,
+            action: (rule.action.charAt(0).toUpperCase() + rule.action.slice(1).toLowerCase()) as PunishmentRule["action"],
+            duration: rule.duration ?? 0,
+        }))
+    );
 
     // Proteksi Immunity Matrix States
     const [protectedChannels, setProtectedChannels] = useState<string[]>(initialData.config.settings.protected_channels || []);
@@ -136,6 +146,7 @@ export default function Configuration({ serverId, initialData, initialLang }: Mo
         profanity_filter: initialData.config.settings.profanity_filter,
         anti_links: initialData.config.settings.anti_links,
         anti_spam: initialData.config.settings.anti_spam,
+        caps_filter: initialData.config.settings.caps_filter ?? false,
     });
 
     const [isSaving, setIsSaving] = useState(false);
@@ -178,7 +189,8 @@ export default function Configuration({ serverId, initialData, initialLang }: Mo
             duration: finalDuration
         };
 
-        const updatedRules = [...punishments, newRule].sort((a, b) => a.warningCount - b.warningCount);
+        // Satu jumlah warning = satu hukuman, jadi aturan lama diganti.
+        const updatedRules = [...punishments.filter((rule) => rule.warningCount !== newWarnCount), newRule].sort((a, b) => a.warningCount - b.warningCount);
         setPunishments(updatedRules);
     };
 
@@ -194,6 +206,7 @@ export default function Configuration({ serverId, initialData, initialLang }: Mo
                     profanity_filter: autoMod.profanity_filter,
                     anti_links: autoMod.anti_links,
                     anti_spam: autoMod.anti_spam,
+                    caps_filter: autoMod.caps_filter,
                     max_caps_percentage: maxCaps,
                     log_channel_id: logChannel,
                     protected_channels: protectedChannels,
@@ -391,7 +404,6 @@ export default function Configuration({ serverId, initialData, initialLang }: Mo
                             <div className="space-y-1">
                                 <span className="text-[10px] text-gray-400 block font-sans">Duration</span>
                                 <select value={newDuration} onChange={(e) => setNewDuration(Number(e.target.value))} className="w-32 px-2 py-1.5 bg-neutral-950 border border-neutral-800 rounded text-gray-200 cursor-pointer focus:border-red-500">
-                                    <option value={0}>0 seconds</option>
                                     <option value={300}>5 minutes (300s)</option>
                                     <option value={600}>10 minutes (600s)</option>
                                     <option value={3600}>1 hour (3600s)</option>

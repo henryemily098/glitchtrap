@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 public class WebClientConfig {
 
     @Bean
-    public WebClient discordWebClient() {
+    public WebClient discordWebClient(@Value("${discord.api-base-url:https://discord.com/api/v10}") String baseUrl) {
         ConnectionProvider connectionProvider = ConnectionProvider.builder("discord-api-pool")
                 .maxConnections(100)
                 .pendingAcquireMaxCount(500)
@@ -33,7 +33,7 @@ public class WebClientConfig {
                         .addHandlerLast(new WriteTimeoutHandler(10, TimeUnit.SECONDS)));
 
         return WebClient.builder()
-                .baseUrl("https://discord.com/api/v10")
+                .baseUrl(baseUrl)
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .build();
     }

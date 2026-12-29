@@ -118,7 +118,7 @@ export const api = {
   // Publik - TIDAK butuh token, dipanggil dari halaman /leaderboard/:id yang
   // bisa diakses siapapun termasuk yang bukan anggota server.
   getPublicLeaderboard: (guildId: string, page = 0, size = 10, userId?: string) =>
-    apiFetch<any>(`/public/leveling/${guildId}?page=${page}&size=${size}${userId ? `&userId=${userId}` : ""}`, {}),
+    apiFetch<any>(`/public/leveling/${encodeURIComponent(guildId)}?page=${page}&size=${size}${userId ? `&userId=${encodeURIComponent(userId)}` : ""}`, {}),
   getMinigames: (token: string, guildId: string) => apiFetch<any>(`/minigames/${guildId}`, { token }),
   saveMinigames: (token: string, guildId: string, body: unknown) => apiFetch<void>(`/minigames/${guildId}`, { method: "POST", token, body }),
   getStarboard: (token: string, guildId: string) => apiFetch<any>(`/starboard/${guildId}`, { token }),
@@ -139,6 +139,9 @@ export const api = {
   getAuthorizeUrl: () => apiFetch<string>("/auth", { responseType: "text" }),
   getInviteUrl: (guildId?: string) => apiFetch<string>(guildId ? `/auth/invite/${guildId}` : "/auth/invite", { responseType: "text" }),
   exchangeCode: (code: string) => apiFetch<{ token: string }>("/auth/callback", { method: "POST", body: { code } }),
+  logout: (token: string) => apiFetch<void>("/auth/logout", { method: "POST", token }),
+  createMusicTicket: (token: string, guildId: string) =>
+    apiFetch<{ ticket: string }>(`/music/${guildId}/ws-ticket`, { method: "POST", token }),
 
   // --- Articles (publik - tanpa token, halaman /articles & /articles/:id) ---
   getPublicArticles: (category?: string, search?: string, page = 0, size = 12) =>
@@ -164,6 +167,77 @@ export const api = {
   getDatabaseTables: (token: string) => apiFetch<any[]>("/admin/database/tables", { token }),
   getDatabaseTableRows: (token: string, tableName: string, page = 0, size = 25) =>
     apiFetch<any>(`/admin/database/tables/${tableName}?page=${page}&size=${size}`, { token }),
+
+  // --- Moderation warnings (DB) & bans (live Discord API) ---
+  getModerationWarnings: (token: string, guildId: string, params?: { page?: number; size?: number; search?: string }) => {
+    const query = new URLSearchParams();
+    query.set("page", String(params?.page ?? 0));
+    query.set("size", String(params?.size ?? 10));
+    if (params?.search) query.set("search", params.search);
+    return apiFetch<{
+      items: any[];
+      page: number;
+      size: number;
+      totalItems: number;
+      totalPages: number;
+    }>(`/moderation/${guildId}/warnings?${query.toString()}`, { token });
+  },
+  deleteModerationWarning: (token: string, guildId: string, warningId: number) =>
+    apiFetch<void>(`/moderation/${guildId}/warnings/${warningId}`, { method: "DELETE", token }),
+  getModerationBans: (token: string, guildId: string, params?: { page?: number; size?: number; search?: string }) => {
+    const query = new URLSearchParams();
+    query.set("page", String(params?.page ?? 0));
+    query.set("size", String(params?.size ?? 10));
+    if (params?.search) query.set("search", params.search);
+    return apiFetch<{
+      bans: any[];
+      auditLogAvailable: boolean;
+      page: number;
+      size: number;
+      totalItems: number;
+      totalPages: number;
+    }>(`/moderation/${guildId}/bans?${query.toString()}`, { token });
+  },
+  unbanModerationMember: (token: string, guildId: string, userId: string) =>
+    apiFetch<void>(`/moderation/${guildId}/bans/${userId}`, { method: "DELETE", token }),
+
+  // --- Admin subscriptions management (owner/admin only) ---
+  getAdminSubscriptions: (token: string, params?: { status?: string; targetType?: string; search?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.set("status", params.status);
+    if (params?.targetType) query.set("targetType", params.targetType);
+    if (params?.search) query.set("search", params.search);
+    const qs = query.toString();
+    return apiFetch<any[]>(`/admin/subscriptions${qs ? `?${qs}` : ""}`, { token });
+  },
+  getAdminSubscriptionSummary: (token: string) => apiFetch<{
+    total: number;
+    active: number;
+    lifetime: number;
+    expired: number;
+    revoked: number;
+  }>("/admin/subscriptions/summary", { token }),
+  createAdminSubscription: (token: string, body: {
+    targetType: "GUILD" | "USER";
+    targetId: string;
+    plan: string;
+    source?: string;
+    durationDays?: number;
+    lifetime?: boolean;
+    expiresAt?: string;
+    note?: string;
+  }) => apiFetch<any>("/admin/subscriptions", { method: "POST", token, body }),
+  updateAdminSubscription: (token: string, id: number, body: {
+    plan?: string;
+    status?: string;
+    source?: string;
+    extendDays?: number;
+    lifetime?: boolean;
+    expiresAt?: string;
+    note?: string;
+  }) => apiFetch<any>(`/admin/subscriptions/${id}`, { method: "PATCH", token, body }),
+  deleteAdminSubscription: (token: string, id: number) =>
+    apiFetch<void>(`/admin/subscriptions/${id}`, { method: "DELETE", token }),
 };
 
 // Di-wrap pakai React cache() supaya server component MANAPUN (page,

@@ -2,6 +2,7 @@ package org.glitchtrap.config;
 
 import org.glitchtrap.websocket.MusicAuthHandshakeInterceptor;
 import org.glitchtrap.websocket.MusicWebSocketHandler;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
@@ -14,6 +15,9 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final MusicWebSocketHandler musicWebSocketHandler;
     private final MusicAuthHandshakeInterceptor musicAuthHandshakeInterceptor;
 
+    @Value("${app.cors.allowed-origins}")
+    private String[] allowedOrigins;
+
     public WebSocketConfig(MusicWebSocketHandler musicWebSocketHandler,
                             MusicAuthHandshakeInterceptor musicAuthHandshakeInterceptor) {
         this.musicWebSocketHandler = musicWebSocketHandler;
@@ -25,6 +29,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
         registry.addHandler(musicWebSocketHandler, "/ws/music/{guildId}")
                 .addInterceptors(musicAuthHandshakeInterceptor)
                 // Sama seperti CorsConfig untuk REST - origin dashboard yang diizinkan.
-                .setAllowedOrigins("http://localhost:3000", "https://glitchtrapbot.xyz");
+                .setAllowedOrigins(allowedOrigins);
     }
 }

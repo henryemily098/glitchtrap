@@ -11,6 +11,7 @@ const PORT = process.env.MASTER_PORT || 4444;
 
 const AUTH_TOKEN = process.env.AUTH_TOKEN;
 const TOKEN = process.env.TOKEN;
+if (!AUTH_TOKEN) throw new Error("AUTH_TOKEN wajib diisi di .env (samakan dengan bridge/master)");
 
 const machine = new Client({
     agent: "bot",

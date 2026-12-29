@@ -10,6 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.regex.Pattern;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +38,7 @@ public class NotificationCheckScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationCheckScheduler.class);
 
+    private static final Pattern ROLE_MENTION = Pattern.compile("<@&(\\d+)>");
     private static final String DEFAULT_MESSAGE_EN = "🔔 **{channel.name}** just went live or posted a new video! Watch here: {link}";
     private static final String DEFAULT_MESSAGE_ID = "🔔 **{channel.name}** baru saja live atau upload video baru! Tonton di sini: {link}";
 
@@ -204,9 +206,9 @@ public class NotificationCheckScheduler {
         String content = renderMessage(feed, entry.link());
         if (feed.getMessageType() == NotificationMessageType.EMBED) {
             Map<String, Object> embed = buildYoutubeEmbed(feed, entry);
-            discordService.sendChannelMessage(feed.getDiscordChannelId(), content, embed);
+            send(feed, content, embed);
         } else {
-            discordService.sendChannelMessage(feed.getDiscordChannelId(), content, null);
+            send(feed, content, null);
         }
     }
 
@@ -217,9 +219,9 @@ public class NotificationCheckScheduler {
             Map<String, Object> embed = new LinkedHashMap<>();
             embed.put("color", 0x9333EA); // ungu - konsisten sama tema aksen dashboard
             embed.put("timestamp", Instant.now().toString());
-            discordService.sendChannelMessage(feed.getDiscordChannelId(), content, embed);
+            send(feed, content, embed);
         } else {
-            discordService.sendChannelMessage(feed.getDiscordChannelId(), content, null);
+            send(feed, content, null);
         }
     }
 
@@ -231,6 +233,27 @@ public class NotificationCheckScheduler {
      * Glitchtrap", dan Timestamp saat ini. SENGAJA TIDAK ada `description` -
      * itu cuma milik `content` pesan (lihat javadoc dispatchYoutubeMessage).
      */
+    private void send(NotificationFeed feed, String content, Map<String, Object> embed) {
+        // Dicek lagi saat kirim: melindungi data lama yang dibuat sebelum validasi ada.
+        if (discordService.checkGuildChannel(feed.getGuildId(), feed.getDiscordChannelId()) != DiscordService.ChannelCheck.VALID) {
+            log.warn("Feed {} dilewati: channel {} bukan milik guild {} atau tidak bisa diverifikasi",
+                    feed.getId(), feed.getDiscordChannelId(), feed.getGuildId());
+            return;
+        }
+        discordService.sendChannelMessage(feed.getDiscordChannelId(), content, embed, allowedMentions(feed.getCustomMessage()));
+    }
+
+    /**
+     * Ping hanya sesuai TEMPLATE buatan admin, supaya judul video / nama channel
+     * dari luar tidak bisa menyelipkan @everyone.
+     */
+    private Map<String, Object> allowedMentions(String template) {
+        String text = template == null ? "" : template;
+        List<String> roles = ROLE_MENTION.matcher(text).results().map(m -> m.group(1)).distinct().limit(100).toList();
+        boolean everyone = text.contains("@everyone") || text.contains("@here");
+        return Map.of("parse", everyone ? List.of("everyone") : List.of(), "roles", roles);
+    }
+
     private Map<String, Object> buildYoutubeEmbed(NotificationFeed feed, YoutubeService.LatestEntry entry) {
         String channelName = feed.getChannelName() != null ? feed.getChannelName() : feed.getChannelId();
         String channelUrl = feed.getChannelUrl() != null ? feed.getChannelUrl() : "";
@@ -296,6 +319,8 @@ public class NotificationCheckScheduler {
         String channelName = feed.getChannelName() != null ? feed.getChannelName() : feed.getChannelId();
         String channelUrl = feed.getChannelUrl() != null ? feed.getChannelUrl() : "";
         String resolvedLink = link != null ? link : channelUrl;
+        // Nama berasal dari YouTube/Twitch: pecah "@" supaya tidak menjadi mention.
+        channelName = channelName.replace("@", "@\u200B").replace("<", "<\u200B");
 
         return template
                 .replace("{channel.name}", channelName)

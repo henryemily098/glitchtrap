@@ -8,6 +8,7 @@ const LEVEL_REWARDS_KEY_PREFIX = "guild:leveling_rewards:";
 const MINIGAMES_KEY_PREFIX = "guild:minigames:"; // HARUS sama persis dengan GuildCacheService.MINIGAMES_PREFIX di backend
 const STARBOARD_KEY_PREFIX = "guild:starboard:"; // HARUS sama persis dengan GuildCacheService.STARBOARD_PREFIX di backend
 const WELCOME_KEY_PREFIX = "guild:welcome:"; // HARUS sama persis dengan GuildCacheService.WELCOME_PREFIX di backend
+const BADWORDS_KEY_PREFIX = "guild:badwords:"; // HARUS sama persis dengan GuildCacheService.BADWORDS_PREFIX di backend
 const INVALIDATION_CHANNEL = "guild:cache:invalidate"; // 1 channel buat semua jenis cache di bawah
 const LOCAL_CACHE_TTL_MS = 60_000; // jaring pengaman kalau pub/sub invalidation kelewat
 
@@ -57,15 +58,35 @@ async function getGuildConfig(guildId) {
     return getCachedJson(CONFIG_KEY_PREFIX + guildId, {});
 }
 
-/**
- * Default TRUE kalau key belum pernah di-set (guild belum pernah nyimpen
- * config dari dashboard) - fitur nyala by default, konsisten sama default
- * value di ConfigurationService.java sisi backend.
- */
+// HARUS sama dengan default di ConfigurationService.java (backend).
+const FEATURE_DEFAULTS = {
+    moderation_enabled: true,
+    music_enabled: true,
+    leveling_enabled: false,
+    minigames_enabled: false,
+    notifications_enabled: true,
+    starboard_enabled: false,
+    welcome_enabled: false
+};
+
 async function isFeatureEnabled(guildId, featureKey) {
     if (!featureKey) return true; // command tanpa featureFlag = selalu boleh
     const settings = await getGuildConfig(guildId);
-    return settings[featureKey] !== false;
+    const value = settings?.[featureKey];
+    return typeof value === "boolean" ? value : (FEATURE_DEFAULTS[featureKey] ?? true);
+}
+
+const DEFAULT_PREFIX = "g!"; // sama dengan default dashboard/backend
+
+async function getPrefix(guildId) {
+    const settings = await getGuildConfig(guildId);
+    const prefix = typeof settings?.prefix === "string" ? settings.prefix.trim() : "";
+    return prefix && prefix.length <= 5 && !/\s/.test(prefix) ? prefix : DEFAULT_PREFIX;
+}
+
+/** Daftar kata terlarang: ["kata1", "kata2", ...] */
+async function getBadwords(guildId) {
+    return getCachedJson(BADWORDS_KEY_PREFIX + guildId, []);
 }
 
 /** Settings moderation_config (profanity_filter, log_channel_id, dll). */
@@ -126,6 +147,8 @@ async function getWelcomeSettings(guildId) {
 module.exports = {
     getGuildConfig,
     isFeatureEnabled,
+    getPrefix,
+    getBadwords,
     getModerationSettings,
     getPunishmentRules,
     getLevelingSettings,

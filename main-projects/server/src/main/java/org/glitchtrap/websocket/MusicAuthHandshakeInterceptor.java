@@ -1,7 +1,6 @@
 package org.glitchtrap.websocket;
 
-import org.glitchtrap.component.JwtProvider;
-import org.glitchtrap.service.DiscordService;
+import org.glitchtrap.service.SessionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -31,12 +30,10 @@ public class MusicAuthHandshakeInterceptor implements HandshakeInterceptor {
     private static final Logger log = LoggerFactory.getLogger(MusicAuthHandshakeInterceptor.class);
     private static final Pattern GUILD_ID_PATTERN = Pattern.compile("/ws/music/([0-9]+)$");
 
-    private final JwtProvider jwtProvider;
-    private final DiscordService discordService;
+    private final SessionService sessionService;
 
-    public MusicAuthHandshakeInterceptor(JwtProvider jwtProvider, DiscordService discordService) {
-        this.jwtProvider = jwtProvider;
-        this.discordService = discordService;
+    public MusicAuthHandshakeInterceptor(SessionService sessionService) {
+        this.sessionService = sessionService;
     }
 
     @Override
@@ -49,12 +46,6 @@ public class MusicAuthHandshakeInterceptor implements HandshakeInterceptor {
         // sesuatu di antara browser & backend (proxy/antivirus/VPN lokal)
         // yang menghapusnya, bukan bug di kode kita. Kalau header ini ADA di
         // sini tapi error tetap muncul, baru itu tanda ada masalah lain.
-        log.info("[WS-DEBUG] Upgrade={}, Connection={}, Origin={}, Path={}",
-                request.getHeaders().getFirst("Upgrade"),
-                request.getHeaders().getFirst("Connection"),
-                request.getHeaders().getFirst("Origin"),
-                request.getURI().getPath());
-
         String path = request.getURI().getPath();
         Matcher matcher = GUILD_ID_PATTERN.matcher(path);
         if (!matcher.find()) {
@@ -63,26 +54,17 @@ public class MusicAuthHandshakeInterceptor implements HandshakeInterceptor {
         }
         String guildId = matcher.group(1);
 
-        String token = extractToken(request);
-        if (token == null || !jwtProvider.validateToken(token)) {
+        // Kelayakan (admin server) sudah dicek saat tiket diterbitkan.
+        SessionService.WsTicket ticket = sessionService.consumeWsTicket(extractTicket(request)).orElse(null);
+        if (ticket == null) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
         }
-
-        String userId;
-        String discordAccessToken;
-        try {
-            userId = jwtProvider.getDiscordUserIdFromToken(token);
-            discordAccessToken = jwtProvider.getDiscordTokenFromToken(token);
-        } catch (Exception e) {
-            response.setStatusCode(HttpStatus.UNAUTHORIZED);
-            return false;
-        }
-
-        if (!discordService.isUserEligible(userId, guildId, discordAccessToken)) {
+        if (!ticket.guildId().equals(guildId)) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
+        String userId = ticket.userId();
 
         attributes.put(MusicWebSocketHandler.GUILD_ID_ATTRIBUTE, guildId);
         attributes.put("userId", userId);
@@ -95,7 +77,7 @@ public class MusicAuthHandshakeInterceptor implements HandshakeInterceptor {
         if (exception != null) log.debug("Handshake WebSocket musik gagal: {}", exception.getMessage());
     }
 
-    private String extractToken(ServerHttpRequest request) {
+    private String extractTicket(ServerHttpRequest request) {
         if (!(request instanceof ServletServerHttpRequest servletRequest)) return null;
         String query = servletRequest.getServletRequest().getQueryString();
         if (query == null) return null;
@@ -104,6 +86,6 @@ public class MusicAuthHandshakeInterceptor implements HandshakeInterceptor {
                 .query(query)
                 .build()
                 .getQueryParams()
-                .getFirst("token");
+                .getFirst("ticket");
     }
 }

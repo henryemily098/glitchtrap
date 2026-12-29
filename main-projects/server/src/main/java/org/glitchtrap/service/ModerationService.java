@@ -9,6 +9,8 @@ import org.glitchtrap.repository.PunishmentRepo;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +37,7 @@ public class ModerationService {
             defaultSettings.put("profanity_filter", false);
             defaultSettings.put("anti_links", false);
             defaultSettings.put("anti_spam", false);
+            defaultSettings.put("caps_filter", false);
             defaultSettings.put("max_caps_percentage", 50);
             defaultSettings.put("log_channel_id", "");
 
@@ -80,15 +83,26 @@ public class ModerationService {
 
     @Transactional
     public List<String> saveBadwords(String guildId, List<String> rawBadwords) {
+        getOrCreateConfig(guildId); // guild_badwords punya FK ke moderation_config
         badwordsRepo.deleteByGuildId(guildId);
-        if (rawBadwords != null && !rawBadwords.isEmpty()) {
-            List<Badwords> newBadwordsList = rawBadwords.stream()
-                    .map(word -> new Badwords(guildId, word))
-                    .collect(Collectors.toList());
-
-            badwordsRepo.saveAll(newBadwordsList);
+        if (rawBadwords != null) {
+            Map<String, String> unique = new LinkedHashMap<>();
+            for (String raw : rawBadwords) {
+                if (raw == null || raw.isBlank()) continue;
+                String word = raw.trim();
+                if (word.length() > 100) throw new IllegalArgumentException("Kata terlarang maksimal 100 karakter.");
+                unique.putIfAbsent(word.toLowerCase(Locale.ROOT), word);
+            }
+            if (unique.size() > 500) throw new IllegalArgumentException("Maksimal 500 kata terlarang.");
+            badwordsRepo.saveAll(unique.values().stream().map(word -> new Badwords(guildId, word)).toList());
         }
+        refreshBadwordCache(guildId);
         return getBadwordsByGuild(guildId);
+    }
+
+    public void refreshBadwordCache(String guildId) {
+        guildCacheService.put(GuildCacheService.BADWORDS_PREFIX, guildId,
+                badwordsRepo.findByGuildId(guildId).stream().map(Badwords::getWord).toList());
     }
 
     @Transactional(readOnly = true)
@@ -96,27 +110,39 @@ public class ModerationService {
         return punishmentRepo.findByGuildIdOrderByWarningCountAsc(guildId);
     }
 
+    // Batas timeout Discord.
+    private static final long MAX_TIMEOUT_SECONDS = 28L * 24 * 60 * 60;
+
+    /** Ubah & validasi input dashboard. Durasi dalam DETIK; dipakai TIMEOUT dan BAN sementara. */
+    private Punishment toPunishment(String guildId, Map<String, Object> raw) {
+        if (!(raw.get("warningCount") instanceof Number count) || count.intValue() < 1
+                || !(raw.get("action") instanceof String actionName)) {
+            throw new IllegalArgumentException("Aturan hukuman tidak valid.");
+        }
+        Punishment.PunishAction action = Punishment.PunishAction.valueOf(actionName.toUpperCase(Locale.ROOT));
+        Long duration = raw.get("duration") instanceof Number number && number.longValue() > 0 ? number.longValue() : null;
+        if (action == Punishment.PunishAction.KICK) duration = null;
+        if (action == Punishment.PunishAction.TIMEOUT && (duration == null || duration > MAX_TIMEOUT_SECONDS)) {
+            throw new IllegalArgumentException("Durasi timeout harus antara 1 detik dan 28 hari.");
+        }
+        return new Punishment(guildId, count.intValue(), action, duration);
+    }
+
     @Transactional
     public List<Punishment> savePunishments(String guildId, List<Map<String, Object>> rawPunishments) {
-        punishmentRepo.deleteByGuildId(guildId);
-        if (rawPunishments != null && !rawPunishments.isEmpty()) {
-            List<Punishment> newPunishmentsList = rawPunishments.stream().map(p -> {
-                Integer warningCount = (Integer) p.get("warningCount");
-                String actionStr = (String) p.get("action");
-                Number duration = (Number) p.get("duration");
-
-                Punishment.PunishAction action = Punishment.PunishAction.valueOf(actionStr.toUpperCase());
-                Long finalDuration = (action == Punishment.PunishAction.TIMEOUT && duration != null) ? duration.longValue() : null;
-
-                return new Punishment(guildId, warningCount, action, finalDuration);
-            }).collect(Collectors.toList());
-            punishmentRepo.saveAll(newPunishmentsList);
+        List<Punishment> parsed = rawPunishments == null ? List.of()
+                : rawPunishments.stream().map(p -> toPunishment(guildId, p)).toList();
+        if (parsed.stream().map(Punishment::getWarningCount).distinct().count() != parsed.size()) {
+            throw new IllegalArgumentException("Setiap jumlah warning hanya boleh punya satu hukuman.");
         }
-        List<Punishment> result = getPunishmentsByGuild(guildId);
+        punishmentRepo.deleteByGuildId(guildId);
+        punishmentRepo.saveAll(parsed);
+        refreshPunishmentCache(guildId);
+        return getPunishmentsByGuild(guildId);
+    }
 
-        // Cache dalam bentuk sederhana (bukan entity JPA) - bot cuma butuh
-        // warningCount/action/duration, nggak perlu field lain kayak id/createdAt.
-        List<Map<String, Object>> cachePayload = result.stream().map(p -> {
+    public void refreshPunishmentCache(String guildId) {
+        List<Map<String, Object>> cachePayload = punishmentRepo.findByGuildIdOrderByWarningCountAsc(guildId).stream().map(p -> {
             Map<String, Object> m = new HashMap<>();
             m.put("warningCount", p.getWarningCount());
             m.put("action", p.getAction().name());
@@ -124,7 +150,5 @@ public class ModerationService {
             return m;
         }).collect(Collectors.toList());
         guildCacheService.put(GuildCacheService.PUNISHMENTS_PREFIX, guildId, cachePayload);
-
-        return result;
     }
 }

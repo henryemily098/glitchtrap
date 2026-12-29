@@ -197,5 +197,20 @@ module.exports = {
     "minigames.rps.resultWinner": "🏆 {winner} menang lawan {loser}!",
     "minigames.rps.choices.rock": "Batu",
     "minigames.rps.choices.paper": "Kertas",
-    "minigames.rps.choices.scissors": "Gunting"
+    "minigames.rps.choices.scissors": "Gunting",
+    "music.sameVoiceRequired": "Masuk dulu ke voice channel yang sama dengan bot.",
+    "music.skip.voted": "🗳️ Suara skip masuk: **{votes}/{required}**. Yang lain bisa ikut vote dengan command yang sama.",
+    "music.skip.alreadyVoted": "Kamu sudah vote skip untuk lagu ini (**{votes}/{required}**).",
+    "music.play.unsafeUrl": "Link itu tidak bisa diputar (hanya alamat web publik yang diizinkan).",
+    "music.missingVoicePermission": "Aku tidak punya izin untuk melihat, masuk, atau bicara di voice channel itu.",
+    "moderation.automod.profanity": "Pesanmu dihapus: mengandung kata terlarang.",
+    "moderation.automod.links": "Pesanmu dihapus: link tidak diizinkan di sini.",
+    "moderation.automod.spam": "Pesanmu dihapus: kamu mengirim pesan terlalu cepat.",
+    "moderation.automod.caps": "Pesanmu dihapus: terlalu banyak huruf kapital.",
+    "moderation.automod.logTitle": "🛡️ Auto-Mod",
+    "leveling.rewards.invalidRole": "Role itu tidak bisa jadi reward (@everyone, role milik bot, dan role Administrator tidak diizinkan).",
+    "leveling.rewards.roleTooHigh": "Kamu hanya bisa memasang role reward yang berada di bawah role tertinggimu.",
+    "leveling.rewards.roleTooHighBot": "Role itu di atas role tertinggiku, jadi aku tidak bisa membagikannya.",
+    "music.fallback.used": "⚠️ YouTube gagal memutar **{title}**. Diganti versi SoundCloud: **{replacement}**",
+    "music.fallback.failed": "⚠️ Gagal memutar **{title}**."
 };

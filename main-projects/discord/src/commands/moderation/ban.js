@@ -2,6 +2,7 @@ const { PermissionFlagsBits } = require("discord.js");
 const { reply, errorEmbed } = require("../../utils/commandHelper");
 const { resolveTargetMember, resolveReason, canModerate, notifyTarget, sendModLog, moderationEmbed } = require("../../utils/moderationHelper");
 const { t } = require("../../utils/i18n");
+const { cancelTempBan } = require("../../utils/tempBans");
 
 module.exports = {
     data: {
@@ -48,6 +49,9 @@ module.exports = {
         } catch (err) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "moderation.ban.failed"))] });
         }
+
+        // Ban manual itu permanen: jadwal unban otomatis yang lama dibatalkan.
+        await cancelTempBan(guild.id, userId);
 
         const logEmbed = moderationEmbed("#e74c3c", t(lang, "moderation.ban.logTitle"), [
             { name: t(lang, "moderation.field.target"), value: `<@${userId}> (${userId})` },

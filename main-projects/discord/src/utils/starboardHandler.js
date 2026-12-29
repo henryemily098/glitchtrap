@@ -1,4 +1,4 @@
-const { EmbedBuilder, AttachmentBuilder } = require("discord.js");
+const { EmbedBuilder, AttachmentBuilder, PermissionFlagsBits } = require("discord.js");
 const { publisher } = require("./redisClient");
 const { isFeatureEnabled, getStarboardSettings } = require("./guildConfig");
 
@@ -108,10 +108,42 @@ function buildStarboardEmbed(client, message, starCount, emoji, attachmentResult
 }
 
 /** Hitung ulang jumlah reaksi yang ELIGIBLE (bukan cuma reaction.count Discord mentah) - lihat aturan self-star & bot-reactor di bawah. */
+// Picker dashboard dan Discord bisa beda soal "variation selector" (U+FE0F).
+const normalizeEmoji = (value) => String(value ?? "").replace(/\uFE0F/g, "");
+
+// users.fetch() maksimal 100 per panggilan.
+async function fetchReactionUsers(reaction) {
+    const users = [];
+    let after;
+    for (let page = 0; page < 10; page++) {
+        const batch = await reaction.users.fetch({ limit: 100, after });
+        users.push(...batch.values());
+        if (batch.size < 100) break;
+        after = batch.lastKey();
+    }
+    return users;
+}
+
+// Jangan menyalin isi channel NSFW/private ke channel yang lebih terbuka.
+function wouldLeak(source, target) {
+    if (source.nsfw && !target.nsfw) return true;
+    const everyone = source.guild.roles.everyone;
+    const canView = (channel) => channel.permissionsFor(everyone)?.has(PermissionFlagsBits.ViewChannel);
+    return !canView(source) && !!canView(target);
+}
+
+// Dua reaksi yang datang bersamaan tidak boleh membuat dua post.
+const locks = new Map();
+function withLock(key, task) {
+    const next = (locks.get(key) || Promise.resolve()).catch(() => {}).then(task);
+    locks.set(key, next);
+    return next.finally(() => { if (locks.get(key) === next) locks.delete(key); });
+}
+
 async function countEligibleStars(reaction, message, settings) {
-    const reactedUsers = await reaction.users.fetch();
+    const reactedUsers = await fetchReactionUsers(reaction);
     let count = 0;
-    for (const [, reactUser] of reactedUsers) {
+    for (const reactUser of reactedUsers) {
         if (settings.ignoreBotChannels && reactUser.bot) continue; // "ignoreBotChannels" = jangan hitung reaksi dari akun bot
         if (!settings.allowSelfStar && reactUser.id === message.author.id) continue;
         count++;
@@ -134,6 +166,10 @@ async function countEligibleStars(reaction, message, settings) {
  * - Belum diposting & masih < threshold -> nggak ngapa-ngapain.
  */
 async function handleStarboardReaction(reaction, user) {
+    return withLock(reaction.message.id, () => processReaction(reaction, user));
+}
+
+async function processReaction(reaction, user) {
     try {
         if (reaction.partial) await reaction.fetch();
         if (reaction.message.partial) await reaction.message.fetch();
@@ -152,7 +188,7 @@ async function handleStarboardReaction(reaction, user) {
     const settings = await getStarboardSettings(guildId);
     if (!settings.channelId) return; // belum dikonfigurasi
 
-    if (reaction.emoji.name !== settings.emoji) return;
+    if (normalizeEmoji(reaction.emoji.name) !== normalizeEmoji(settings.emoji)) return;
 
     const blacklistedChannels = Array.isArray(settings.blacklistedChannels) ? settings.blacklistedChannels : [];
     if (blacklistedChannels.includes(message.channelId)) return;
@@ -171,6 +207,7 @@ async function handleStarboardReaction(reaction, user) {
 
     const starboardChannel = message.guild.channels.cache.get(settings.channelId);
     if (!starboardChannel) return;
+    if (message.channelId !== starboardChannel.id && wouldLeak(message.channel, starboardChannel)) return;
 
     if (existing) {
         if (starCount < threshold) {

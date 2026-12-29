@@ -77,6 +77,13 @@ export default function Navbar({ user, currentLang, changeLang }: UniversalNavba
                         {currentLang === "en" ? "Articles" : "Artikel"}
                     </button>
                     <button 
+                        onClick={() => router.push("/subscriptions")} 
+                        className="text-xs font-mono text-gray-400 hover:text-amber-400 transition-colors cursor-pointer"
+                    >
+                        <span className="text-amber-500/60 mr-1">//</span>
+                        {currentLang === "en" ? "Subscriptions" : "Langganan"}
+                    </button>
+                    <button 
                         onClick={() => router.push("/dashboard")} 
                         className="text-xs font-mono text-gray-400 hover:text-white transition-colors cursor-pointer"
                     >

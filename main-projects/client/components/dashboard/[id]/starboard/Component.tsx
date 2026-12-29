@@ -4,8 +4,15 @@ import { useState, useRef, useEffect } from "react";
 import { BsStar, BsHash, BsSliders, BsCheck2, BsX, BsShieldLock, BsEmojiSmile, BsCheckCircle, BsExclamationTriangle } from "react-icons/bs";
 import Navbar from "@/components/Navbar";
 import Sidebar from "@/components/dashboard/[id]/Sidebar";
-import EmojiPicker, { Theme } from "emoji-picker-react";
+import dynamic from "next/dynamic";
+import type { Theme } from "emoji-picker-react";
 import { saveStarboardConfiguration } from "@/components/dashboard/[id]/starboard/action";
+
+// Pustaka emoji besar: baru diunduh saat picker dibuka, bukan saat halaman dimuat.
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+    ssr: false,
+    loading: () => <div className="h-[350px] w-[300px] animate-pulse rounded-lg bg-neutral-900" />,
+});
 
 interface DiscordRole {
     id: string;
@@ -325,7 +332,7 @@ export default function Component({ user, serverId, initialData, initialLang }: 
                                     {showEmojiPicker && (
                                         <div className="absolute top-14 left-0 z-50 shadow-2xl rounded-2xl overflow-hidden border border-neutral-800">
                                             <EmojiPicker
-                                                theme={Theme.DARK}
+                                                theme={"dark" as Theme}
                                                 onEmojiClick={(emojiData) => {
                                                     setEmoji(emojiData.emoji);
                                                     setShowEmojiPicker(false);

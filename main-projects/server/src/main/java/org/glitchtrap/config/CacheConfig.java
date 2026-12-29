@@ -38,7 +38,10 @@ public class CacheConfig {
         RedisCacheConfiguration longLivedAvatarConfig = defaultConfig.entryTtl(Duration.ofHours(12));
 
         Map<String, RedisCacheConfiguration> perCacheConfig = new HashMap<>();
-        perCacheConfig.put("discord_guilds", defaultConfig);
+        // Menentukan siapa yang boleh mengatur sebuah server: admin yang dicabut
+        // haknya tidak boleh tetap punya akses terlalu lama.
+        perCacheConfig.put("discord_guilds", defaultConfig.entryTtl(Duration.ofMinutes(5)));
+        perCacheConfig.put("discord_user_guilds", defaultConfig.entryTtl(Duration.ofMinutes(5)));
         perCacheConfig.put("discord_users", defaultConfig);
         perCacheConfig.put("discord_guild", defaultConfig);
         perCacheConfig.put("discord_bot_user", longLivedAvatarConfig);

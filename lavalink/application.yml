@@ -1,28 +1,31 @@
-server: # REST and WS server
+# Untuk Lavalink 4.3.0. Semua rahasia diambil dari environment (.env).
+server:
   port: 2333
   address: 0.0.0.0
 
 lavalink:
   plugins:
-  - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.3.0"
-    repository: "https://maven.lavalink.dev/releases"
-  - dependency: "dev.lavalink.youtube:youtube-plugin:42cc5a2042f31dba3fdc523618ef380a1a8bb79d"
-    snapshot: true
+    - dependency: "com.github.topi314.lavasrc:lavasrc-plugin:4.8.3"
+      repository: "https://maven.lavalink.dev/releases"
+    # Commit main 6 Des 2026 (dukungan SABR + playback ANDROID_VR via OAuth).
+    - dependency: "dev.lavalink.youtube:youtube-plugin:7e11ffa8e378047f92cf6f61306be769d3bddb80"
+      snapshot: true
 
   server:
-    password: "${LAVALINK_AUTH:youshallnotpass}" # Ubah password ini untuk keamanan
+    password: "${LAVALINK_AUTH}" # WAJIB diisi di .env
     sources:
-      youtube: false # Dimatikan di sini karena kita menggunakan YouTube Plugin di atas
+      youtube: false # digantikan youtube-plugin di atas
       bandcamp: true
-      soundcloud: true # SoundCloud diaktifkan di sini
+      soundcloud: true
       twitch: true
       vimeo: true
-      http: true
+      nico: false
+      http: true # URL dari user sudah disaring di bot (tidak boleh alamat internal)
       local: false
     filters:
       volume: true
       equalizer: true
-      karas: true
+      karaoke: true
       timescale: true
       tremolo: true
       vibrato: true
@@ -37,21 +40,34 @@ lavalink:
     trackStuckThresholdMs: 10000
     useSeekGhosting: true
     youtubePlaylistLoadLimit: 6
-    playerUpdateInterval: 1
+    playerUpdateInterval: 5
     youtubeSearchEnabled: true
     soundcloudSearchEnabled: true
+    soundcloudFilterOutPreviewTracks: true
     gc-warnings: true
 
 metrics:
   prometheus:
-  enabled: false
-  endpoint: /metrics
+    enabled: false
+    endpoint: /metrics
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO
+  request:
+    enabled: true
+    includeClientInfo: true
+    includeHeaders: false
+    includeQueryString: true
+    includePayload: false # payload berisi token voice Discord
 
 plugins:
   lavasrc:
     providers:
       - "ytsearch:\"%ISRC%\""
       - "ytsearch:%QUERY%"
+      - "scsearch:%QUERY%" # cadangan kalau YouTube memblokir
     sources:
       spotify: true
       applemusic: false
@@ -60,8 +76,8 @@ plugins:
       flowerytts: false
       youtube: false
     spotify:
-      clientId: "${SPOTIFY_CLIENT_ID}"
-      clientSecret: "${SPOTIFY_CLIENT_SECRET}"
+      clientId: "${SPOTIFY_CLIENT_ID:}"
+      clientSecret: "${SPOTIFY_CLIENT_SECRET:}"
       countryCode: "US"
       playlistLoadLimit: 6
       albumLoadLimit: 6
@@ -73,16 +89,18 @@ plugins:
     allowDirectPlaylistIds: true
     remoteCipher:
       url: "http://yt-cipher:9999"
-      password: "GANTI_DENGAN_PASSWORD_RAHASIA"
+      password: "${YT_CIPHER_TOKEN}"
       userAgent: "lavalink"
-    logging:
-      level:
-        dev.lavalink.youtube.http.YoutubeOauth2Handler: INFO
+    # Kalau YouTube minta login, aktifkan lewat .env (pakai akun cadangan!):
+    #   PLUGINS_YOUTUBE_OAUTH_ENABLED=true
+    #   PLUGINS_YOUTUBE_OAUTH_TV_REFRESHTOKEN=...   (isi setelah login pertama)
+    oauth:
+      enabled: false
+    # Dicoba berurutan.
     clients:
-      - "WEB"
-      - "MWEB"
-      - "WEBEMBEDDED"
-      - "ANDROID_MUSIC"
-      - "ANDROID_VR"
-      - "TV"
-      - "TVHTML5_SIMPLY"
+      - MUSIC
+      - ANDROID_VR
+      - WEB
+      - MWEB
+      - WEBEMBEDDED
+      - TV

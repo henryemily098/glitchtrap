@@ -4,6 +4,7 @@ import org.glitchtrap.model.FailureResponse;
 import org.glitchtrap.security.DiscordAuthenticationToken;
 import org.glitchtrap.service.DiscordService;
 import org.glitchtrap.service.MusicService;
+import org.glitchtrap.service.SessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -18,9 +19,23 @@ public class MusicController {
     private final DiscordService discordService;
     private final MusicService musicService;
 
-    public MusicController(DiscordService discordService, MusicService musicService) {
+    private final SessionService sessionService;
+
+    public MusicController(DiscordService discordService, MusicService musicService, SessionService sessionService) {
         this.discordService = discordService;
         this.musicService = musicService;
+        this.sessionService = sessionService;
+    }
+
+    /** Tiket sekali pakai (30 detik) untuk membuka WebSocket musik server ini. */
+    @PostMapping("{id}/ws-ticket")
+    public ResponseEntity<?> wsTicket(@PathVariable("id") String guildId, Authentication authentication) {
+        DiscordAuthenticationToken auth = (DiscordAuthenticationToken) authentication;
+        if (!discordService.isUserEligible(auth.getDiscordUserId(), guildId, auth.getDiscordAccessToken())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new FailureResponse(HttpStatus.FORBIDDEN, "You're not allowed in this territory!"));
+        }
+        return ResponseEntity.ok(Map.of("ticket", sessionService.createWsTicket(auth.getDiscordUserId(), guildId)));
     }
 
     @GetMapping("{id}/search")

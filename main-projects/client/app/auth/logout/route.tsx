@@ -1,19 +1,13 @@
-import {
-    cookies
-} from "next/headers";
-import {
-    NextRequest,
-    NextResponse
-} from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { api, getSessionToken } from "@/lib/api";
 
 export async function GET(request: NextRequest) {
-    try {
-        const cookieStore = await cookies();
-        cookieStore.delete("session_token");
-        cookieStore.delete("fallback_target");
-        return NextResponse.redirect(new URL("/", request.url));
-    } catch (error) {
-        console.log(error);
-        return NextResponse.redirect(new URL("/", request.url));
-    }
+    const token = await getSessionToken();
+    // Hapus juga sesi di server, bukan cuma cookie di browser.
+    if (token) await api.logout(token).catch((error) => console.error("[GET /auth/logout]", error));
+
+    const response = NextResponse.redirect(new URL("/", request.url));
+    response.cookies.delete("session_token");
+    response.cookies.delete("fallback_target");
+    return response;
 }

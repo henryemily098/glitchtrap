@@ -1,5 +1,6 @@
 const { broadcastState } = require("./musicState");
 const { isModerator } = require("./moderationHelper");
+const { searchTracks } = require("./musicSearch");
 
 const MAX_VOLUME = 100;
 const MIN_VOLUME = 0;
@@ -32,7 +33,23 @@ async function isMusicController(client, member, guild) {
     return isModerator(member, guild);
 }
 
+/**
+ * Syarat mengontrol musik: ada player, pemanggil di voice channel yang sama
+ * dengan bot (moderator boleh dari mana saja), dan kalau `needController`,
+ * dia DJ atau moderator. Mengembalikan key i18n kalau ditolak, null kalau boleh.
+ */
+async function checkMusicAccess(client, member, guild, { needController = true } = {}) {
+    const player = client.lavalink.getPlayer(guild.id);
+    if (!player) return "music.noActivePlayer";
+    const moderator = await isModerator(member, guild);
+    if (!moderator && member.voice?.channelId !== player.voiceChannelId) return "music.sameVoiceRequired";
+    if (needController && !moderator && !isDJ(client, member, guild)) return "common.noPermissionInvoker";
+    return null;
+}
+
 function clampVolume(value) {
+    // Number(null) dan Number("") itu 0 - tanpa cek ini `!volume` membisukan bot.
+    if (value === null || value === undefined || String(value).trim() === "") return null;
     const n = Number(value);
     if (Number.isNaN(n)) return null;
     return Math.max(MIN_VOLUME, Math.min(MAX_VOLUME, Math.round(n)));
@@ -178,8 +195,8 @@ const actions = {
             username: payload?.requestedBy?.username ?? "Dashboard"
         };
 
-        const result = await player.search({ query }, requester);
-        if (!result || result.loadType === "empty" || result.loadType === "error") {
+        const result = await searchTracks(player, query, requester);
+        if (!result || result.unsafe) {
             return { ok: false, reason: "TRACK_NOT_RESOLVED" };
         }
 
@@ -273,4 +290,4 @@ async function executeMusicAction(client, guildId, action, payload) {
     }
 }
 
-module.exports = { executeMusicAction, clampVolume, isMusicController };
+module.exports = { executeMusicAction, clampVolume, isMusicController, checkMusicAccess, isDJ };

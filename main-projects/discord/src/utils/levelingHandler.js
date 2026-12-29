@@ -1,7 +1,8 @@
-const { EmbedBuilder, PermissionFlagsBits } = require("discord.js");
+const { EmbedBuilder } = require("discord.js");
 const { publisher } = require("./redisClient");
 const { isFeatureEnabled, getLevelingSettings } = require("./guildConfig");
 const { gainXp } = require("./leveling");
+const { syncRewardRoles } = require("./roleSync");
 const { getGuildLanguage } = require("./i18n");
 const { t, renderTemplate } = require("./i18n");
 
@@ -48,42 +49,11 @@ function isBlacklisted(message, settings) {
 async function resolveAnnouncementChannel(client, message, settings) {
     const configured = settings.announcement_channel;
     if (configured && configured !== "disabled" && typeof configured === "string" && configured.trim() !== "") {
-        const channel = client.channels.cache.get(configured);
+        // Hanya channel milik server ini (client.channels berisi semua server).
+        const channel = message.guild.channels.cache.get(configured);
         if (channel) return channel;
     }
     return message.channel;
-}
-
-async function syncRewardRoles(message, rolesToAdd, rolesToRemove) {
-    if ((!rolesToAdd || rolesToAdd.length === 0) && (!rolesToRemove || rolesToRemove.length === 0)) return;
-
-    const member = message.member;
-    if (!member) return;
-
-    const botMember = await message.guild.members.fetchMe();
-    if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) return;
-
-    for (const roleId of rolesToAdd || []) {
-        const role = message.guild.roles.cache.get(roleId);
-        if (!role || role.position >= botMember.roles.highest.position) continue;
-        if (member.roles.cache.has(roleId)) continue;
-        try {
-            await member.roles.add(roleId, "Leveling System: role reward");
-        } catch (error) {
-            console.log(`[LEVELING] Gagal add role ${roleId} ke ${member.id}:`, error.message);
-        }
-    }
-
-    for (const roleId of rolesToRemove || []) {
-        const role = message.guild.roles.cache.get(roleId);
-        if (!role || role.position >= botMember.roles.highest.position) continue;
-        if (!member.roles.cache.has(roleId)) continue;
-        try {
-            await member.roles.remove(roleId, "Leveling System: role reward digantikan tier baru");
-        } catch (error) {
-            console.log(`[LEVELING] Gagal remove role ${roleId} dari ${member.id}:`, error.message);
-        }
-    }
 }
 
 /**
@@ -124,7 +94,7 @@ async function handleLevelingMessage(client, message) {
 
     // Role reward sync jalan setiap kali level berubah, terlepas dari
     // apakah pengumuman naik level di-set atau tidak.
-    await syncRewardRoles(message, result.rolesToAdd, result.rolesToRemove).catch((error) =>
+    await syncRewardRoles(message.member, result.rolesToAdd, result.rolesToRemove, "Leveling System: role reward").catch((error) =>
         console.log("[LEVELING] Gagal sync role reward:", error.message)
     );
 
@@ -150,7 +120,7 @@ async function handleLevelingMessage(client, message) {
             .setColor(client.color || "#e4b400")
             .setDescription(description);
 
-        await channel.send({ embeds: [embed] });
+        await channel.send({ embeds: [embed], allowedMentions: { users: [message.author.id] } });
     } catch (error) {
         console.log("[LEVELING] Gagal kirim pengumuman naik level:", error.message);
     }

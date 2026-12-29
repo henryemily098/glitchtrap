@@ -25,7 +25,8 @@ import {
     BsShieldLock,
     BsArrowLeft,
     BsPersonPlus,
-    BsShieldShaded
+    BsShieldShaded,
+    BsAward
 } from "react-icons/bs";
 
 const OWNER_DISCORD_ID = "452264675099541505";
@@ -89,7 +90,9 @@ const TRANSLATIONS = {
             manageArticlesTitle: "Manage Articles & Patches",
             manageArticlesDesc: "List all articles and edit buttons.",
             manageDbTitle: "Database Management",
-            manageDbDesc: "Inspect server data and user tables."
+            manageDbDesc: "Inspect server data and user tables.",
+            manageSubsTitle: "Manage Subscriptions",
+            manageSubsDesc: "View, extend, revoke, and give subscriptions."
         },
         quickList: {
             title: "Active Articles List",
@@ -138,7 +141,9 @@ const TRANSLATIONS = {
             manageArticlesTitle: "Kelola Artikel & Patch",
             manageArticlesDesc: "Daftar semua artikel dan tombol edit.",
             manageDbTitle: "Manajemen Database",
-            manageDbDesc: "Inspeksi data server dan tabel user."
+            manageDbDesc: "Inspeksi data server dan tabel user.",
+            manageSubsTitle: "Kelola Subscription",
+            manageSubsDesc: "Pantau, perpanjang, cabut, dan berikan subscription."
         },
         quickList: {
             title: "Daftar Artikel Aktif",
@@ -531,6 +536,17 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
                                         <div>
                                             <h3 className="text-xs font-bold text-white group-hover:text-blue-400 transition-colors">{t.modules.manageDbTitle}</h3>
                                             <p className="text-[11px] text-gray-500 mt-1">{t.modules.manageDbDesc}</p>
+                                        </div>
+                                    </Link>
+
+                                    <Link href="/admin/subscriptions" className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/50 hover:bg-neutral-900 hover:border-amber-500/40 transition-all group flex flex-col justify-between space-y-3 sm:col-span-2">
+                                        <div className="flex items-center justify-between">
+                                            <div className="w-8 h-8 rounded-lg bg-amber-950/80 border border-amber-500/30 flex items-center justify-center text-amber-400"><BsAward /></div>
+                                            <BsArrowUpRight className="text-gray-600 group-hover:text-amber-400 transition-colors" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-xs font-bold text-white group-hover:text-amber-400 transition-colors">{t.modules.manageSubsTitle}</h3>
+                                            <p className="text-[11px] text-gray-500 mt-1">{t.modules.manageSubsDesc}</p>
                                         </div>
                                     </Link>
                                 </div>

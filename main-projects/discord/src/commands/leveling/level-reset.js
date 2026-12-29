@@ -1,8 +1,8 @@
-const { PermissionFlagsBits } = require("discord.js");
 const { reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { resolveTargetMember, isModerator } = require("../../utils/moderationHelper");
+const { resolveTargetMember, isServerStaff } = require("../../utils/moderationHelper");
 const { resetLevel } = require("../../utils/leveling");
 const { t } = require("../../utils/i18n");
+const { syncRewardRoles } = require("../../utils/roleSync");
 
 module.exports = {
     data: {
@@ -17,7 +17,7 @@ module.exports = {
         const guild = source.guild;
         const invokerMember = source.member;
 
-        if (!(await isModerator(invokerMember, guild))) {
+        if (!(await isServerStaff(invokerMember, guild))) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
         }
 
@@ -33,16 +33,8 @@ module.exports = {
 
         // Reset selalu turun ke level 0 - cabut semua reward role yang
         // ke-resolve sebagai "harus dilepas" dari perbandingan level lama vs 0.
-        if (targetMember && result.rolesToRemove && result.rolesToRemove.length) {
-            const botMember = await guild.members.fetchMe();
-            if (botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
-                for (const roleId of result.rolesToRemove) {
-                    if (targetMember.roles.cache.has(roleId)) {
-                        await targetMember.roles.remove(roleId, "Leveling System: /level-reset").catch(() => {});
-                    }
-                }
-            }
-        }
+        await syncRewardRoles(targetMember, [], result.rolesToRemove, "Leveling System: /level-reset")
+            .catch((error3) => console.log("[LEVELING] Gagal sync role:", error3.message));
 
         return reply(source, type, {
             embeds: [successEmbed(source.client, t(lang, "leveling.reset.done", { user: `<@${userId}>` }))]

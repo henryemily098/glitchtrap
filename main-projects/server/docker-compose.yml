@@ -1,65 +1,31 @@
-version: '3.8'
-
 services:
-  tinyproxy-backend:
-    build:
-      context: ../../tinyproxy
-      dockerfile: Dockerfile
-    container_name: tinyproxy-backend
-    restart: unless-stopped
-    networks:
-      - backend-glitchtrap-network
-
-  proxy-gateway-backend:
-    build:
-      context: ../../proxy-gateway
-      dockerfile: Dockerfile
-    container_name: proxy-gateway-backend
-    env_file:
-      - .env
-    restart: unless-stopped
-    depends_on:
-      - tinyproxy-backend
-    networks:
-      - backend-glitchtrap-network
-
-  lavalink-backend:
-    build:
-      context: ../../lavalink
-      dockerfile: Dockerfile
-    container_name: lavalink-backend
-    env_file:
-      - .env
-    entrypoint: ["java", "-Dhttp.proxyHost=proxy-gateway-backend", "-Dhttp.proxyPort=8080", "-Dhttps.proxyHost=proxy-gateway-backend", "-Dhttps.proxyPort=8080", "-jar", "Lavalink.jar"]
-    restart: unless-stopped
-    depends_on:
-      - proxy-gateway-backend
-    networks:
-      - backend-glitchtrap-network
-
-  spring-app-1:
+  spring-app:
     build:
       context: . # Maksudnya: Build menggunakan Dockerfile di folder saat ini
       dockerfile: Dockerfile
-    container_name: spring-app-1
+    container_name: spring-app
     env_file:
       - .env
     environment:
       - SERVER_PORT=3001
+      # Default mengarah ke stack terpisah audio-container (bisa di-override di .env).
+      - LAVALINK_HOST=${LAVALINK_HOST:-lavalink}
+      - LAVALINK_PORT=${LAVALINK_PORT:-2333}
+      - PROXY_GATEWAY_HOST=${PROXY_GATEWAY_HOST:-proxy-gateway}
+      - PROXY_GATEWAY_PORT=${PROXY_GATEWAY_PORT:-8080}
     restart: unless-stopped
-    depends_on:
-      - lavalink-backend
     networks:
-      - backend-glitchtrap-network
       - master-glitchtrap-network
       - database-glitchtrap-network
+      - audio-glitchtrap-network
 
 networks:
-  backend-glitchtrap-network:
-    driver: bridge
   master-glitchtrap-network:
     name: master-glitchtrap-network
     external: true
   database-glitchtrap-network:
     name: database-glitchtrap-network
+    external: true
+  audio-glitchtrap-network:
+    name: audio-glitchtrap-network
     external: true

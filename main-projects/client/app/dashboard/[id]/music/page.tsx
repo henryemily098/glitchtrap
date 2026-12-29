@@ -77,7 +77,9 @@ export default async function MusicPage({ params }: { params: Promise<{ id: stri
     ]);
 
     if (!guildResult) redirect("/dashboard");
-    const wsBase = (process.env.API_DOMAIN || "").replace(/^http/, "ws");
+    // WS_PUBLIC_URL: alamat backend yang bisa dijangkau BROWSER (mis. wss://api.domain.com),
+    // isi kalau API_DOMAIN adalah alamat internal Docker.
+    const wsBase = (process.env.WS_PUBLIC_URL || process.env.API_DOMAIN || "").replace(/^http/, "ws").replace(/\/+$/, "");
 
     return (
         <Component 
@@ -85,7 +87,6 @@ export default async function MusicPage({ params }: { params: Promise<{ id: stri
             serverId={id} 
             initialLang={lang} 
             guildInfo={guildResult}
-            token={token}
             wsBase={wsBase}
         />
     );

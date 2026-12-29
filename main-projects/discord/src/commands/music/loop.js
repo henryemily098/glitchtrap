@@ -1,5 +1,5 @@
 const { getArg, reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { executeMusicAction, isMusicController } = require("../../utils/musicActions");
+const { executeMusicAction, checkMusicAccess } = require("../../utils/musicActions");
 const { t } = require("../../utils/i18n");
 
 module.exports = {
@@ -24,8 +24,9 @@ module.exports = {
     async run(source, args, type, lang) {
         // Dibatasi ke segelintir orang - isModerator() ATAU DJ aktif (lihat
         // isMusicController di musicActions.js), khusus berlaku di Music Entity.
-        if (!(await isMusicController(source.client, source.member, source.guild))) {
-            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
+        const denied = await checkMusicAccess(source.client, source.member, source.guild);
+        if (denied) {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, denied))] });
         }
 
         const mode = (getArg(source, args, type, "mode", 0) || "off").toLowerCase();

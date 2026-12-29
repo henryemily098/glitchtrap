@@ -12,34 +12,22 @@ const { t } = require("./i18n");
  * moderasi (dan leveling & music yang "sensitif") pakai 1 kriteria yang
  * sama persis.
  */
+// Manage Messages SENGAJA tidak ada di sini (dulu bikin pemegangnya bisa /ban).
 const MODERATOR_PERMISSIONS = [
     PermissionFlagsBits.BanMembers,
     PermissionFlagsBits.KickMembers,
-    PermissionFlagsBits.ModerateMembers,
-    PermissionFlagsBits.ManageMessages
+    PermissionFlagsBits.ModerateMembers
 ];
 
 /**
- * SATU kriteria "moderator" yang dipakai SERAGAM di seluruh bot (moderation,
- * leveling admin command, music command yang dibatasi, dkk) - bukan per-command
- * beda-beda kayak sebelumnya. Lolos kalau salah satu (OR, bukan AND):
- * 1. Guild owner, ATAU
- * 2. Punya permission Administrator, ATAU
- * 3. Punya permission Manage Server (ManageGuild), ATAU
- * 4. Punya salah satu permission "moderator asli" (Ban/Kick/Moderate
- *    Members/Manage Messages - lihat MODERATOR_PERMISSIONS), ATAU
- * 5. Punya role yang di-assign jadi "moderator role" lewat dashboard
- *    (configuration.settings.moderator_roles) - INI berlaku meskipun
- *    role itu sendiri nggak punya permission Discord apa pun. Penting -
- *    tanpa cek ini, admin yang assign role "Helper" lewat dashboard supaya
- *    bisa moderasi tanpa dikasih permission Discord asli itu nggak akan
- *    pernah kepakai, padahal itu justru tujuan fitur moderator_roles ada.
+ * "Staff server": owner, Administrator, Manage Server, atau punya salah satu
+ * moderator role (whitelist yang diatur di dashboard). Staff boleh memakai
+ * SEMUA command moderasi & admin.
  */
-async function isModerator(member, guild) {
+async function isServerStaff(member, guild) {
     if (guild.ownerId === member.id) return true;
     if (member.permissions.has(PermissionFlagsBits.Administrator)) return true;
     if (member.permissions.has(PermissionFlagsBits.ManageGuild)) return true;
-    if (MODERATOR_PERMISSIONS.some((permission) => member.permissions.has(permission))) return true;
 
     const settings = await getGuildConfig(guild.id);
     const moderatorRoles = settings?.moderator_roles;
@@ -49,7 +37,18 @@ async function isModerator(member, guild) {
     return false;
 }
 
-/** Ambil argumen user target - dukung slash (resolved option) & prefix (mention/ID mentah). */
+/** Staff, atau punya izin moderasi bawaan Discord (dipakai musik & automod). */
+async function isModerator(member, guild) {
+    if (MODERATOR_PERMISSIONS.some((permission) => member.permissions.has(permission))) return true;
+    return isServerStaff(member, guild);
+}
+
+/** Izin bawaan Discord hanya berlaku untuk aksi yang sesuai (Kick != Ban). */
+async function hasModPermission(member, guild, permission) {
+    if (member.permissions.has(permission)) return true;
+    return isServerStaff(member, guild);
+}
+
 async function resolveTargetMember(source, args, type, lang) {
     const guild = source.guild;
     let userId;
@@ -62,7 +61,7 @@ async function resolveTargetMember(source, args, type, lang) {
         userId = raw?.replace(/[<@!>]/g, "");
     }
 
-    if (!userId) return { error: t(lang, "common.mentionUser") };
+    if (!userId || !/^\d{15,25}$/.test(userId)) return { error: t(lang, "common.mentionUser") };
 
     try {
         const member = await guild.members.fetch(userId);
@@ -98,7 +97,7 @@ function resolveReason(source, args, type, argStartIndex = 1, lang) {
  *   Discord API sendiri bakal nolak aksinya).
  */
 async function canModerate({ guild, invokerMember, targetMember, botMember, requiredPermission, lang }) {
-    if (!(await isModerator(invokerMember, guild))) {
+    if (!(await hasModPermission(invokerMember, guild, requiredPermission))) {
         return { ok: false, reason: t(lang, "common.noPermissionInvoker") };
     }
     if (!botMember.permissions.has(requiredPermission)) {
@@ -141,7 +140,9 @@ async function sendModLog(client, guildId, embed) {
         const logChannelId = settings?.log_channel_id;
         if (!logChannelId) return;
 
-        const channel = client.channels.cache.get(logChannelId);
+        // Sengaja dari cache guild INI: client.channels berisi channel semua server,
+        // jadi ID channel milik server lain bisa dipakai buat kirim pesan ke sana.
+        const channel = client.guilds.cache.get(guildId)?.channels.cache.get(logChannelId);
         if (!channel) return;
         await channel.send({ embeds: [embed] });
     } catch (error) {
@@ -150,7 +151,9 @@ async function sendModLog(client, guildId, embed) {
 }
 
 function moderationEmbed(color, title, fields) {
-    return new EmbedBuilder().setColor(color).setTitle(title).addFields(fields).setTimestamp();
+    // Batas Discord 1024 karakter per field; lebih dari itu addFields melempar error.
+    const safeFields = fields.map((f) => ({ ...f, value: String(f.value || "-").slice(0, 1024) }));
+    return new EmbedBuilder().setColor(color).setTitle(title).addFields(safeFields).setTimestamp();
 }
 
 module.exports = {
@@ -158,6 +161,8 @@ module.exports = {
     resolveReason,
     canModerate,
     isModerator,
+    isServerStaff,
+    hasModPermission,
     notifyTarget,
     sendModLog,
     moderationEmbed,

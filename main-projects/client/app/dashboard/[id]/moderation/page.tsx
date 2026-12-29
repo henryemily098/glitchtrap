@@ -79,6 +79,7 @@ export default async function Moderation({ params }: { params: Promise<{ id: str
                 profanity_filter: false,
                 anti_links: false,
                 anti_spam: false,
+                caps_filter: false,
                 max_caps_percentage: 50,
                 log_channel_id: '',
                 protected_channels: [],

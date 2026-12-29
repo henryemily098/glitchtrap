@@ -1,5 +1,7 @@
+const { PermissionFlagsBits } = require("discord.js");
 const { getArg, reply, errorEmbed } = require("../../utils/commandHelper");
-const { sendModLog, moderationEmbed, isModerator } = require("../../utils/moderationHelper");
+const { sendModLog, moderationEmbed, hasModPermission } = require("../../utils/moderationHelper");
+const { cancelTempBan } = require("../../utils/tempBans");
 const { t } = require("../../utils/i18n");
 
 module.exports = {
@@ -16,12 +18,16 @@ module.exports = {
         const guild = source.guild;
         const invokerMember = source.member;
 
-        if (!(await isModerator(invokerMember, guild))) {
+        if (!(await hasModPermission(invokerMember, guild, PermissionFlagsBits.BanMembers))) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
+        }
+        const botMember = await guild.members.fetchMe();
+        if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionBot"))] });
         }
 
         const userId = (getArg(source, args, type, "user_id", 0) || "").replace(/[<@!>]/g, "");
-        if (!userId) return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "moderation.unban.needUserId"))] });
+        if (!/^\d{15,25}$/.test(userId)) return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "moderation.unban.needUserId"))] });
 
         const reason = type === "interaction"
             ? (source.options.getString("reason") || t(lang, "common.noReasonGiven"))
@@ -32,6 +38,8 @@ module.exports = {
         } catch (err) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "moderation.unban.failed"))] });
         }
+
+        await cancelTempBan(guild.id, userId);
 
         const logEmbed = moderationEmbed("#2ecc71", t(lang, "moderation.unban.logTitle"), [
             { name: t(lang, "moderation.field.target"), value: `<@${userId}> (${userId})` },

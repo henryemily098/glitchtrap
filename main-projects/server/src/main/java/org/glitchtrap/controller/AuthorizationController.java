@@ -1,9 +1,12 @@
 package org.glitchtrap.controller;
 
 import org.glitchtrap.model.AuthResponse;
+import org.glitchtrap.security.DiscordAuthenticationToken;
 import org.glitchtrap.service.DiscordService;
+import org.glitchtrap.service.SessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -14,8 +17,19 @@ public class AuthorizationController {
 
     private final DiscordService discordService;
 
-    public AuthorizationController(DiscordService discordService) {
+    private final SessionService sessionService;
+
+    public AuthorizationController(DiscordService discordService, SessionService sessionService) {
         this.discordService = discordService;
+        this.sessionService = sessionService;
+    }
+
+    @PostMapping("logout")
+    public ResponseEntity<Void> logout(Authentication authentication) {
+        if (authentication instanceof DiscordAuthenticationToken auth) {
+            sessionService.deleteSession(auth.getSessionId());
+        }
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping

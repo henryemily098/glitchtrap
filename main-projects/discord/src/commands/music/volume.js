@@ -1,5 +1,5 @@
 const { getArg, reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { executeMusicAction, clampVolume, isMusicController } = require("../../utils/musicActions");
+const { executeMusicAction, clampVolume, checkMusicAccess } = require("../../utils/musicActions");
 const { t } = require("../../utils/i18n");
 
 module.exports = {
@@ -12,8 +12,9 @@ module.exports = {
         ]
     },
     async run(source, args, type, lang) {
-        if (!(await isMusicController(source.client, source.member, source.guild))) {
-            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
+        const denied = await checkMusicAccess(source.client, source.member, source.guild);
+        if (denied) {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, denied))] });
         }
 
         const raw = getArg(source, args, type, "level", 0);

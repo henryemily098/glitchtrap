@@ -1,5 +1,5 @@
 const { reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { isModerator } = require("../../utils/moderationHelper");
+const { isServerStaff } = require("../../utils/moderationHelper");
 const { removeReward } = require("../../utils/leveling");
 const { t } = require("../../utils/i18n");
 
@@ -16,7 +16,7 @@ module.exports = {
         const guild = source.guild;
         const invokerMember = source.member;
 
-        if (!(await isModerator(invokerMember, guild))) {
+        if (!(await isServerStaff(invokerMember, guild))) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
         }
 

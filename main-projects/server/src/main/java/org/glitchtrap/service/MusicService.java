@@ -78,29 +78,53 @@ public class MusicService {
      * TIDAK lewat bot, karena search stateless (tidak butuh voice
      * connection), jadi lebih ringan & tidak menunggu shard mana pun.
      */
-    @SuppressWarnings("unchecked")
     public List<Map<String, Object>> search(String query) {
         // Sama seperti logic di command /play Discord: kalau user paste URL
         // langsung, jangan di-prefix "ytsearch:" - itu bikin Lavalink nyari
         // teks literal "ytsearch:https://..." alih-alih resolve URL-nya.
-        boolean isUrl = query.matches("^https?://.*");
-        String identifier = isUrl ? query : "ytsearch:" + query;
+        if (query.matches("^(?i)https?://.*")) {
+            if (!isPublicUrl(query)) return List.of();
+            return toTracks(load(query));
+        }
+        // Kalau YouTube memblokir/gagal, coba SoundCloud.
+        List<Map<String, Object>> results = toTracks(load("ytsearch:" + query));
+        return results.isEmpty() ? toTracks(load("scsearch:" + query)) : results;
+    }
 
-        Map<String, Object> response;
+    private Map<String, Object> load(String identifier) {
         try {
-            response = lavalinkWebClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/v4/loadtracks")
-                            .queryParam("identifier", identifier)
-                            .build())
+            return lavalinkWebClient.get()
+                    .uri("/v4/loadtracks?identifier={identifier}", identifier)
                     .retrieve()
                     .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
                     .block(CALL_TIMEOUT);
         } catch (Exception e) {
-            log.error("Gagal search track '{}' ke Lavalink", query, e);
-            return List.of();
+            log.error("Gagal memuat '{}' dari Lavalink", identifier, e);
+            return null;
         }
+    }
 
+    /** Cegah Lavalink disuruh mengakses alamat jaringan internal (SSRF). */
+    private boolean isPublicUrl(String url) {
+        try {
+            String host = java.net.URI.create(url).getHost();
+            if (host == null || !host.contains(".") && !host.contains(":")) return false;
+            for (java.net.InetAddress address : java.net.InetAddress.getAllByName(host)) {
+                byte[] bytes = address.getAddress();
+                boolean uniqueLocalV6 = bytes.length == 16 && (bytes[0] & 0xfe) == 0xfc;
+                if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
+                        || address.isSiteLocalAddress() || address.isMulticastAddress() || uniqueLocalV6) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> toTracks(Map<String, Object> response) {
         if (response == null) return List.of();
 
         String loadType = String.valueOf(response.get("loadType"));

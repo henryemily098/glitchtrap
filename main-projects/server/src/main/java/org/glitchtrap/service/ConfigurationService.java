@@ -49,6 +49,10 @@ public class ConfigurationService {
         // halaman Configuration utama. Juga pakai entity yang sudah ke-load
         // (bukan `new Configuration(...)`), konsisten sama pola perbaikan
         // LevelingService/MinigameService.
+        Object prefix = newSettings != null ? newSettings.get("prefix") : null;
+        if (prefix != null && !String.valueOf(prefix).matches("\\S{1,5}")) {
+            throw new IllegalArgumentException("Prefix harus 1-5 karakter tanpa spasi.");
+        }
         Configuration existing = getOrCreateConfig(guildId);
         Map<String, Object> merged = new HashMap<>(existing.getSettings());
         if (newSettings != null) merged.putAll(newSettings);

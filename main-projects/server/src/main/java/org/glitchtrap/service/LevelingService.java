@@ -134,6 +134,9 @@ public class LevelingService {
         // Baris leveling_config wajib ada dulu (FK), sama seperti pola
         // moderation_config -> guild_warnings/guild_punishments.
         getOrCreateConfig(guildId);
+        if (rawRewards != null && rawRewards.stream().map(r -> ((Number) r.get("level")).intValue()).distinct().count() != rawRewards.size()) {
+            throw new IllegalArgumentException("Setiap level hanya boleh punya satu role reward.");
+        }
 
         levelRoleRewardRepo.deleteByGuildId(guildId);
         if (rawRewards != null && !rawRewards.isEmpty()) {
@@ -174,7 +177,7 @@ public class LevelingService {
         return true;
     }
 
-    private void refreshRewardCache(String guildId) {
+    public void refreshRewardCache(String guildId) {
         List<Map<String, Object>> cachePayload = getRoleRewards(guildId).stream().map(r -> {
             Map<String, Object> m = new HashMap<>();
             m.put("level", r.getLevel());

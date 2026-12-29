@@ -18,6 +18,8 @@ interface ConfigData {
     leveling_enabled: boolean;
     minigames_enabled: boolean;
     notifications_enabled: boolean; // Tambahan field Notifikasi
+    starboard_enabled: boolean;
+    welcome_enabled: boolean;
 }
 
 interface ConfigClientProps {

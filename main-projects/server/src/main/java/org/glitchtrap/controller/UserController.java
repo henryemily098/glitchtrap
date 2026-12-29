@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("api/v1/user")
@@ -45,9 +47,16 @@ public class UserController {
         return ResponseEntity.status(HttpStatus.OK).body(user);
     }
 
+    /** Server yang dipakai bot DAN dikelola oleh user ini (bukan semua server bot). */
     @GetMapping("guilds-client")
-    public ResponseEntity<?> guildsClient() {
-        List<Map<String, Object>> guilds = discordService.getBotGuilds();
+    public ResponseEntity<?> guildsClient(Authentication authentication) {
+        DiscordAuthenticationToken auth = (DiscordAuthenticationToken) authentication;
+        Set<String> managed = discordService.getUserGuilds(auth.getDiscordUserId(), auth.getDiscordAccessToken()).stream()
+                .map(guild -> String.valueOf(guild.get("id")))
+                .collect(Collectors.toSet());
+        List<Map<String, Object>> guilds = discordService.getBotGuilds().stream()
+                .filter(guild -> managed.contains(String.valueOf(guild.get("id"))))
+                .toList();
         return ResponseEntity.status(HttpStatus.OK).body(guilds);
     }
 

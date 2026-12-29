@@ -268,7 +268,10 @@ export default function Component({ serverId, channels, user, initialSettings, l
         });
     };
 
-    const MediaInput = ({
+    // Sengaja fungsi biasa, bukan komponen: komponen yang dideklarasikan di dalam
+    // komponen lain di-mount ulang tiap render, sehingga input URL kehilangan
+    // fokus setiap satu ketikan.
+    const renderMediaInput = ({
         label,
         value,
         fieldKey,
@@ -449,12 +452,12 @@ export default function Component({ serverId, channels, user, initialSettings, l
                         <div className="bg-[#0c0a0f] border border-neutral-800 p-4 rounded-xl space-y-3">
                             <label className="font-bold text-white block">{t.cardCustomizer}</label>
 
-                            <MediaInput
-                                label={t.bgImage}
-                                value={cardBg}
-                                fieldKey="welcomeCardBg"
-                                setValue={setCardBg}
-                            />
+                            {renderMediaInput({
+                                label: t.bgImage,
+                                value: cardBg,
+                                fieldKey: "welcomeCardBg",
+                                setValue: setCardBg,
+                            })}
 
                             {/* MAIN TEXT */}
                             <div>
@@ -544,12 +547,12 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                 />
                             </div>
 
-                            <MediaInput
-                                label={t.authorIcon}
-                                value={authorIcon}
-                                fieldKey="welcomeEmbedAuthorIcon"
-                                setValue={setAuthorIcon}
-                            />
+                            {renderMediaInput({
+                                label: t.authorIcon,
+                                value: authorIcon,
+                                fieldKey: "welcomeEmbedAuthorIcon",
+                                setValue: setAuthorIcon,
+                            })}
 
                             <div>
                                 <div className="flex justify-between items-center mb-1">
@@ -578,19 +581,19 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                 />
                             </div>
 
-                            <MediaInput
-                                label={t.thumbnail}
-                                value={thumbnail}
-                                fieldKey="welcomeEmbedThumbnail"
-                                setValue={setThumbnail}
-                            />
+                            {renderMediaInput({
+                                label: t.thumbnail,
+                                value: thumbnail,
+                                fieldKey: "welcomeEmbedThumbnail",
+                                setValue: setThumbnail,
+                            })}
 
-                            <MediaInput
-                                label={t.image}
-                                value={embedImage}
-                                fieldKey="welcomeEmbedImage"
-                                setValue={setEmbedImage}
-                            />
+                            {renderMediaInput({
+                                label: t.image,
+                                value: embedImage,
+                                fieldKey: "welcomeEmbedImage",
+                                setValue: setEmbedImage,
+                            })}
 
                             <div>
                                 <div className="flex justify-between items-center mb-1">
@@ -606,12 +609,12 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                 />
                             </div>
 
-                            <MediaInput
-                                label={t.footerIcon}
-                                value={footerIcon}
-                                fieldKey="welcomeEmbedFooterIcon"
-                                setValue={setFooterIcon}
-                            />
+                            {renderMediaInput({
+                                label: t.footerIcon,
+                                value: footerIcon,
+                                fieldKey: "welcomeEmbedFooterIcon",
+                                setValue: setFooterIcon,
+                            })}
 
                             <div className="pt-3 border-t border-neutral-800 space-y-3">
                                 <div className="flex justify-between items-center">

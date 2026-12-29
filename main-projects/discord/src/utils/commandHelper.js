@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, MessageFlags, PermissionFlagsBits } = require("discord.js");
 const { t } = require("./i18n");
 
 /** Ambil ID voice channel tempat si pemanggil command berada, atau null. */
@@ -17,7 +17,9 @@ function getTextChannelId(source) {
 
 function getArg(source, args, type, name, index = 0) {
     if (type === "interaction") {
-        return source.options?.getString?.(name) ?? source.options?.getInteger?.(name) ?? null;
+        // .get() mengembalikan opsi apa pun tipenya. getString() melempar error
+        // untuk opsi integer (/purge, /volume, /unwarn, /remove, /skip-to).
+        return source.options?.get?.(name)?.value ?? null;
     }
     return args[index] ?? null;
 }
@@ -33,15 +35,37 @@ async function reply(source, type, content) {
     const payload = typeof content === "string" ? { content } : content;
     try {
         if (type === "interaction") {
+            if (source.pendingDefer) await source.pendingDefer;
             if (source.deferred || source.replied) {
                 return await source.editReply(payload);
             }
-            return await source.reply({ ...payload, fetchReply: true });
+            const response = await source.reply({ ...payload, withResponse: true });
+            return response?.resource?.message;
         }
         return await source.reply(payload);
     } catch (error) {
-        console.log("[MUSIC] Gagal membalas command:", error.message);
+        console.log("[COMMAND] Gagal membalas command:", error.message);
     }
+}
+
+/** deferReply yang aman dipanggil berkali-kali (command manual + auto-defer). */
+async function defer(source, type, { ephemeral = false } = {}) {
+    if (type !== "interaction") return;
+    if (source.pendingDefer) return source.pendingDefer;
+    if (source.deferred || source.replied) return;
+    source.pendingDefer = source
+        .deferReply(ephemeral ? { flags: MessageFlags.Ephemeral } : {})
+        .catch((error) => console.log("[COMMAND] Gagal defer:", error.message));
+    return source.pendingDefer;
+}
+
+/**
+ * Discord menghanguskan interaction yang tidak dijawab dalam 3 detik. Kalau
+ * command masih berjalan setelah 2 detik (backend/Redis lambat), defer otomatis.
+ */
+function scheduleAutoDefer(interaction, delayMs = 2000) {
+    const timer = setTimeout(() => defer(interaction, "interaction"), delayMs);
+    return () => clearTimeout(timer);
 }
 
 function errorEmbed(client, description) {
@@ -73,6 +97,13 @@ async function ensurePlayer(client, source, type, lang) {
     }
 
     if (!player) {
+        const channel = source.guild.channels.cache.get(voiceChannelId);
+        const me = source.guild.members.me;
+        const needed = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak];
+        if (channel && me && !channel.permissionsFor(me)?.has(needed)) {
+            return { error: t(lang, "music.missingVoicePermission") };
+        }
+
         player = client.lavalink.createPlayer({
             guildId,
             voiceChannelId,
@@ -93,6 +124,8 @@ module.exports = {
     getTextChannelId,
     getArg,
     reply,
+    defer,
+    scheduleAutoDefer,
     errorEmbed,
     successEmbed,
     ensurePlayer

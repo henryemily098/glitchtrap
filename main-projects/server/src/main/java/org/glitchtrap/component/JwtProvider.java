@@ -3,6 +3,7 @@ package org.glitchtrap.component;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.glitchtrap.service.SessionService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -15,19 +16,18 @@ public class JwtProvider {
 
     public JwtProvider(@Value("${jwt.secret_key}") String secretString)
     {
-        key = Keys.hmacShaKeyFor(secretString.getBytes());
+        key = Keys.hmacShaKeyFor(secretString.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    public String generateToken(String discordId, String accessToken, String refreshToken)
+    /** JWT hanya berisi ID user dan ID sesi - token Discord ada di SessionService. */
+    public String generateToken(String discordId, String sessionId)
     {
         Date now = new Date();
-        long jwtExpirationMs = 86400000;
-        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
+        Date expiryDate = new Date(now.getTime() + SessionService.SESSION_TTL.toMillis());
 
         return Jwts.builder()
                 .subject(discordId)
-                .claim("access_token", accessToken)
-                .claim("refresh_token", refreshToken)
+                .claim("sid", sessionId)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(key)
@@ -56,21 +56,12 @@ public class JwtProvider {
         return claims.getSubject();
     }
 
-    public String getDiscordTokenFromToken(String token) {
+    public String getSessionIdFromToken(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(key)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return claims.get("access_token").toString();
-    }
-
-    public String getDiscordRefreshTokenFromToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        return claims.get("refresh_token").toString();
+        return claims.get("sid", String.class);
     }
 }

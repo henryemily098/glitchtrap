@@ -1,4 +1,5 @@
 const { createCanvas, loadImage } = require("@napi-rs/canvas");
+const { isPublicHttpUrl } = require("./urlGuard");
 
 /**
  * Generator gambar Welcome/Goodbye "Card" mode - SEBELUMNYA (bug) mode ini
@@ -30,14 +31,35 @@ const BG_LOAD_TIMEOUT_MS = 8000;
  * cepat & pasti jalan, bukan nge-hang nunggu network yang nggak bakal
  * pernah connect.
  */
-function loadImageWithTimeout(url, timeoutMs) {
-    return Promise.race([
-        loadImage(url),
-        new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout setelah ${timeoutMs}ms`)), timeoutMs))
-    ]);
+const MAX_BG_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Unduh sendiri (bukan loadImage(url)) supaya URL luar bisa dicek: tidak boleh
+ * ke jaringan internal (termasuk lewat redirect) dan ukurannya dibatasi.
+ */
+async function loadBackground({ url, internal }, timeoutMs = BG_LOAD_TIMEOUT_MS) {
+    const signal = AbortSignal.timeout(timeoutMs);
+    let current = url;
+    for (let hop = 0; hop < 4; hop++) {
+        if (!internal && !(await isPublicHttpUrl(current))) throw new Error("URL tidak diizinkan");
+        const response = await fetch(current, { redirect: "manual", signal });
+        if (response.status >= 300 && response.status < 400 && response.headers.get("location")) {
+            current = new URL(response.headers.get("location"), current).toString();
+            continue;
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of response.body) {
+            size += chunk.length;
+            if (size > MAX_BG_BYTES) throw new Error("Gambar terlalu besar");
+            chunks.push(chunk);
+        }
+        return loadImage(Buffer.concat(chunks));
+    }
+    throw new Error("Terlalu banyak redirect");
 }
 
-/** Path clip rounded-rect - mimic `rounded-xl` di preview supaya sudut card nggak kotak mentah. */
 function tracePath(ctx, x, y, width, height, radius) {
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
@@ -81,14 +103,14 @@ function truncateToWidth(ctx, text, maxWidth) {
 
 /**
  * @param {object} options
- * @param {string|null} options.bgUrl      URL background (hasil resolveMediaUrl) - null/kosong = pakai warna solid FALLBACK_BG_COLOR.
+ * @param {{url: string, internal: boolean}|null} options.background  Hasil resolveImageSource(); null = warna solid.
  * @param {string} options.mainText        Teks utama (bold, di atas).
  * @param {string} options.subtext         Subteks (monospace, di bawah main text).
  * @param {string} options.textColor       Warna Main Text (hex).
  * @param {string} options.subtextColor    Warna Subtext (hex).
  * @returns {Promise<Buffer>} PNG buffer siap di-attach.
  */
-async function generateCardImage({ bgUrl, mainText, subtext, textColor, subtextColor }) {
+async function generateCardImage({ background, mainText, subtext, textColor, subtextColor }) {
     let canvas, ctx;
     try {
         canvas = createCanvas(CARD_WIDTH, CARD_HEIGHT);
@@ -111,9 +133,9 @@ async function generateCardImage({ bgUrl, mainText, subtext, textColor, subtextC
 
     // Background: gambar (cover-fit) kalau ada, kalau nggak/gagal dimuat -> solid color (SESUAI PERMINTAAN).
     let bgDrawn = false;
-    if (bgUrl) {
+    if (background) {
         try {
-            const img = await loadImageWithTimeout(bgUrl, BG_LOAD_TIMEOUT_MS);
+            const img = await loadBackground(background);
             drawImageCover(ctx, img, 0, 0, CARD_WIDTH, CARD_HEIGHT);
             bgDrawn = true;
         } catch (error) {
@@ -132,7 +154,7 @@ async function generateCardImage({ bgUrl, mainText, subtext, textColor, subtextC
             //     itu domain publik di internet (bukan service internal di
             //     docker network yang sama), request ini bisa nggak pernah
             //     nyampe.
-            console.log(`[WELCOME][CARD] Gagal load background image dari "${bgUrl}", fallback ke warna solid:`, error);
+            console.log(`[WELCOME][CARD] Gagal load background image dari "${background.url}", fallback ke warna solid:`, error.message);
         }
     }
     if (!bgDrawn) {

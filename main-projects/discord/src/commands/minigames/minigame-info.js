@@ -27,7 +27,7 @@ module.exports = {
         await interaction.respond(suggestions).catch(() => {});
     },
     async run(source, args, type, lang) {
-        const query = getArg(source, args, type, "nama", 0);
+        const query = type === "interaction" ? getArg(source, args, type, "nama") : args.join(" ").trim() || null;
         const { game, status } = await resolveMinigameForGuild(query, source.guildId);
 
         if (status === "not_found") {

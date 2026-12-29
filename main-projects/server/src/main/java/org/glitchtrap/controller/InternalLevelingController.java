@@ -38,7 +38,10 @@ public class InternalLevelingController {
     }
 
     private boolean isAuthorized(String token) {
-        return token != null && !token.isBlank() && token.equals(internalApiToken);
+        // Perbandingan waktu-konstan supaya token tidak bisa ditebak lewat timing.
+        return token != null && !internalApiToken.isBlank() && java.security.MessageDigest.isEqual(
+                token.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                internalApiToken.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private ResponseEntity<?> unauthorized() {

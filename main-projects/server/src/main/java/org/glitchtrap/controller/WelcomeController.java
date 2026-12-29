@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Endpoint dashboard buat Welcome & Goodbye. 3 endpoint save TERPISAH
@@ -97,7 +98,7 @@ public class WelcomeController {
         }
 
         try {
-            Map<String, Object> updates = collectTextFields(request);
+            Map<String, Object> updates = collectTextFields(request, "welcome", guildId, WELCOME_UPLOAD_TARGETS.keySet());
             Map<String, Object> currentSettings = welcomeService.getRawSettings(guildId);
             List<String> staleObjectKeys = applyUploads(request, updates, WELCOME_UPLOAD_TARGETS, "welcome", guildId, currentSettings);
             parseFieldsJson(updates, "welcomeEmbedFields");
@@ -125,7 +126,7 @@ public class WelcomeController {
         }
 
         try {
-            Map<String, Object> updates = collectTextFields(request);
+            Map<String, Object> updates = collectTextFields(request, "goodbye", guildId, GOODBYE_UPLOAD_TARGETS.keySet());
             Map<String, Object> currentSettings = welcomeService.getRawSettings(guildId);
             List<String> staleObjectKeys = applyUploads(request, updates, GOODBYE_UPLOAD_TARGETS, "goodbye", guildId, currentSettings);
             parseFieldsJson(updates, "goodbyeEmbedFields");
@@ -147,7 +148,9 @@ public class WelcomeController {
         }
 
         Map<String, Object> updates = new HashMap<>();
-        updates.put("autoRoles", body != null && body.autoRoles() != null ? body.autoRoles() : List.of());
+        updates.put("autoRoles", body != null && body.autoRoles() != null
+                ? body.autoRoles().stream().filter(id -> id != null && id.matches("\\d{15,25}")).distinct().limit(20).toList()
+                : List.of());
         if (body != null && body.roleAssignEnabled() != null) {
             updates.put("roleAssignEnabled", body.roleAssignEnabled());
         }
@@ -155,40 +158,53 @@ public class WelcomeController {
         return ResponseEntity.noContent().build();
     }
 
-    private Map<String, Object> collectTextFields(MultipartHttpServletRequest request) {
+
+    private static final List<String> TEXT_SUFFIXES = List.of(
+            "ChannelId", "MessageType", "Content", "Enabled", "Text", "Subtext", "TextColor", "SubtextColor",
+            "EmbedColor", "EmbedAuthorName", "EmbedAuthorUrl", "EmbedTitle", "EmbedDesc", "EmbedFooterText", "EmbedFields");
+
+    /**
+     * Hanya field yang dikenal yang boleh disimpan. Field gambar hanya menerima:
+     * kosong, object key di folder server INI, atau URL http(s) eksternal.
+     */
+    private Map<String, Object> collectTextFields(MultipartHttpServletRequest request, String folder,
+                                                  String guildId, Set<String> mediaKeys) {
         Map<String, Object> result = new HashMap<>();
         request.getParameterMap().forEach((key, values) -> {
-            if (values != null && values.length > 0) result.put(key, values[0]);
+            if (values == null || values.length == 0) return;
+            String value = values[0];
+            if (value.length() > 8000) throw new IllegalArgumentException("Field " + key + " terlalu panjang.");
+
+            if (mediaKeys.contains(key)) {
+                String objectKey = minioService.toObjectKey(value);
+                if (value.isBlank()) result.put(key, "");
+                else if (objectKey != null) {
+                    // Object milik server lain diabaikan (nilai lama dipertahankan).
+                    if (objectKey.startsWith(folder + "/" + guildId + "/")) result.put(key, objectKey);
+                } else if (value.startsWith("http://") || value.startsWith("https://")) {
+                    result.put(key, value);
+                }
+            } else if ((folder.equals("welcome") && key.equals("enableDM"))
+                    || (key.startsWith(folder) && TEXT_SUFFIXES.contains(key.substring(folder.length())))) {
+                result.put(key, value);
+            }
         });
         return result;
     }
 
-    /**
-     * Untuk tab Welcome & Goodbye, nama field FILE di FormData SAMA PERSIS
-     * dengan nama field TEKS tujuannya (identity mapping - lihat
-     * WELCOME_UPLOAD_TARGETS & GOODBYE_UPLOAD_TARGETS di atas) - kalau ada
-     * file, kita timpa value teksnya dengan object key hasil upload (value
-     * teks aslinya cuma blob: URL lokal browser buat preview, nggak
-     * berguna buat backend). Spring tetap bisa bedain bagian FILE dan
-     * bagian TEKS dari multipart request walau nama part-nya sama persis
-     * (dibedakan dari ada/tidaknya nama file di request, bukan dari nama
-     * field), jadi ini aman.
-     *
-     * @param currentSettings settings TERSIMPAN saat ini (raw object key, bukan URL publik) - dipakai buat tau object key LAMA mana yang perlu dihapus dari MinIO kalau ada file baru yang menggantikannya.
-     * @return daftar object key LAMA yang sudah tergantikan & aman dihapus dari MinIO (caller yang eksekusi delete-nya, SETELAH DB berhasil di-update - lihat pemanggil).
-     */
-    private List<String> applyUploads(MultipartHttpServletRequest request, Map<String, Object> updates, Map<String, String> uploadTargets, String folder, String guildId, Map<String, Object> currentSettings) {
+    private List<String> applyUploads(MultipartHttpServletRequest request, Map<String, Object> updates,
+                                      Map<String, String> uploadTargets, String folder, String guildId,
+                                      Map<String, Object> currentSettings) {
         List<String> staleObjectKeys = new ArrayList<>();
         for (Map.Entry<String, String> entry : uploadTargets.entrySet()) {
             MultipartFile file = request.getFile(entry.getKey());
             if (file != null && !file.isEmpty()) {
                 String objectKey = minioService.upload(file, folder, guildId, entry.getValue());
                 updates.put(entry.getValue(), objectKey);
-
-                Object oldValue = currentSettings.get(entry.getValue());
-                if (oldValue instanceof String oldObjectKey && !oldObjectKey.isBlank()) {
-                    staleObjectKeys.add(oldObjectKey);
-                }
+                String old = currentSettings.get(entry.getValue()) instanceof String value
+                        ? minioService.toObjectKey(value) : null;
+                // Hanya file milik server ini yang boleh dihapus.
+                if (old != null && old.startsWith(folder + "/" + guildId + "/")) staleObjectKeys.add(old);
             }
         }
         return staleObjectKeys;

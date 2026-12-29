@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.glitchtrap.component.JwtProvider;
+import org.glitchtrap.service.SessionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.NonNull;
@@ -21,8 +22,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtProvider jwtProvider;
 
-    public JwtAuthenticationFilter(JwtProvider jwtProvider) {
+    private final SessionService sessionService;
+
+    public JwtAuthenticationFilter(JwtProvider jwtProvider, SessionService sessionService) {
         this.jwtProvider = jwtProvider;
+        this.sessionService = sessionService;
     }
 
     @Override
@@ -37,11 +41,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (jwtProvider.validateToken(jwtToken)) {
                 try {
                     String discordUserId = jwtProvider.getDiscordUserIdFromToken(jwtToken);
-                    String discordAccessToken = jwtProvider.getDiscordTokenFromToken(jwtToken);
+                    String sessionId = jwtProvider.getSessionIdFromToken(jwtToken);
 
-                    DiscordAuthenticationToken authentication =
-                            new DiscordAuthenticationToken(discordUserId, discordAccessToken);
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    // Sesi yang sudah logout/kedaluwarsa = tidak terautentikasi.
+                    sessionService.findSession(sessionId)
+                            .filter(session -> session.userId().equals(discordUserId))
+                            .ifPresent(session -> SecurityContextHolder.getContext().setAuthentication(
+                                    new DiscordAuthenticationToken(discordUserId, session.accessToken(), sessionId)));
                 } catch (Exception e) {
                     log.warn("Gagal mem-parsing klaim JWT yang valid: {}", e.getMessage());
                 }

@@ -1,7 +1,4 @@
-const {
-    LavalinkManager,
-    NodeType
-} = require("lavalink-client");
+const { LavalinkManager } = require("lavalink-client");
 
 /**
  * PENYEBAB error "ManagerOption.nodes must be an Array of NodeOptions...":
@@ -47,7 +44,10 @@ class Lavalink extends LavalinkManager {
                     authorization,
                     secure: process.env.LAVALINK_SECURE === "true",
                     id: process.env.LAVALINK_ID || "main-node",
-                    nodeType: NodeType.NodeLink
+                    // Lavalink sering baru siap setelah bot (unduh plugin saat start);
+                    // default cuma 5x coba lalu node dibuang.
+                    retryAmount: 1000,
+                    retryDelay: 5_000
                 }
             ],
             sendToShard: (guildId, payload) => {
@@ -56,10 +56,10 @@ class Lavalink extends LavalinkManager {
             },
             autoSkip: true,
             playerOptions: {
-                // Auto-leave voice channel kalau kosong / queue habis, supaya
-                // player tidak menggantung terus-menerus memakan resource
-                // node Lavalink saat idle - penting untuk skala banyak guild.
-                onDisconnect: { autoReconnect: true, destroyPlayer: true },
+                // Auto-leave saat queue habis (voice channel kosong ditangani
+                // voiceIdle.js), supaya player tidak menggantung di node.
+                defaultSearchPlatform: "ytsearch",
+                onDisconnect: { destroyPlayer: true },
                 onEmptyQueue: { destroyAfterMs: 60_000 }
             },
             client: {

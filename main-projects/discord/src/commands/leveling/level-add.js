@@ -1,8 +1,8 @@
-const { PermissionFlagsBits } = require("discord.js");
 const { reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { resolveTargetMember, isModerator } = require("../../utils/moderationHelper");
+const { resolveTargetMember, isServerStaff } = require("../../utils/moderationHelper");
 const { gainXp } = require("../../utils/leveling");
 const { t } = require("../../utils/i18n");
+const { syncRewardRoles } = require("../../utils/roleSync");
 
 /**
  * Command "ubah level" varian tambah XP manual (bukan set level absolut) -
@@ -23,7 +23,7 @@ module.exports = {
         const guild = source.guild;
         const invokerMember = source.member;
 
-        if (!(await isModerator(invokerMember, guild))) {
+        if (!(await isServerStaff(invokerMember, guild))) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
         }
 
@@ -46,21 +46,8 @@ module.exports = {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "leveling.backendError"))] });
         }
 
-        if (targetMember && ((result.rolesToAdd && result.rolesToAdd.length) || (result.rolesToRemove && result.rolesToRemove.length))) {
-            const botMember = await guild.members.fetchMe();
-            if (botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
-                for (const roleId of result.rolesToAdd || []) {
-                    if (!targetMember.roles.cache.has(roleId)) {
-                        await targetMember.roles.add(roleId, "Leveling System: /level-add").catch(() => {});
-                    }
-                }
-                for (const roleId of result.rolesToRemove || []) {
-                    if (targetMember.roles.cache.has(roleId)) {
-                        await targetMember.roles.remove(roleId, "Leveling System: /level-add").catch(() => {});
-                    }
-                }
-            }
-        }
+        await syncRewardRoles(targetMember, result.rolesToAdd, result.rolesToRemove, "Leveling System: /level-add")
+            .catch((error3) => console.log("[LEVELING] Gagal sync role:", error3.message));
 
         return reply(source, type, {
             embeds: [successEmbed(source.client, t(lang, "leveling.add.done", { amount, user: `<@${userId}>`, level: result.newLevel }))]

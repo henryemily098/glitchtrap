@@ -124,8 +124,14 @@ public class AdminController {
         if (!adminAccessService.canPromoteToRole(actorRole, body.role())) {
             return forbidden();
         }
-        if (adminAccessService.isOwner(body.discordId())) {
+        if (adminAccessService.isOwner(body.discordId().trim())) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new FailureResponse(HttpStatus.BAD_REQUEST, "Akses Owner tingkat tertinggi tidak dapat diubah."));
+        }
+
+        // Admin tidak boleh mengubah (mis. menurunkan) role sesama admin.
+        AdminStaff existing = adminStaffRepository.findById(body.discordId().trim()).orElse(null);
+        if (existing != null && !adminAccessService.canRevoke(actorRole, existing.getRole())) {
+            return forbidden();
         }
 
         String avatar = (body.avatar() == null || body.avatar().isBlank())

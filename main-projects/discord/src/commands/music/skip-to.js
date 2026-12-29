@@ -1,5 +1,5 @@
 const { getArg, reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { executeMusicAction, isMusicController } = require("../../utils/musicActions");
+const { executeMusicAction, checkMusicAccess } = require("../../utils/musicActions");
 const { t } = require("../../utils/i18n");
 
 /**
@@ -24,14 +24,11 @@ module.exports = {
     async run(source, args, type, lang) {
         const guildId = source.guildId ?? source.guild?.id;
 
-        if (!(await isMusicController(source.client, source.member, source.guild))) {
-            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
+        const denied = await checkMusicAccess(source.client, source.member, source.guild);
+        if (denied) {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, denied))] });
         }
-
         const player = source.client.lavalink.getPlayer(guildId);
-        if (!player) {
-            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "music.noActivePlayer"))] });
-        }
 
         const positionRaw = getArg(source, args, type, "position", 0);
         const position = Number(positionRaw);

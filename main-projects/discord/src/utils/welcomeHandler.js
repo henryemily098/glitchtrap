@@ -1,6 +1,7 @@
 const { EmbedBuilder, AttachmentBuilder } = require("discord.js");
 const { isFeatureEnabled, getWelcomeSettings } = require("./guildConfig");
-const { resolveMediaUrl } = require("./mediaUrl");
+const { resolveMediaUrl, resolveImageSource } = require("./mediaUrl");
+const { isAutoAssignableRole } = require("./roleSync");
 const { generateCardImage } = require("./welcomeCard");
 
 const DEFAULT_COLOR = "#9333ea";
@@ -20,23 +21,29 @@ function replaceVariables(str, member) {
 }
 
 /** Bangun embed buat mode "embed" doang - mode "card" ditangani terpisah lewat buildCardAttachment() (attachment gambar, BUKAN embed - lihat welcomeCard.js). */
-function buildEmbed(client, settings, prefix, member) {
-    const embed = new EmbedBuilder().setColor(settings[`${prefix}EmbedColor`] || client.color || DEFAULT_COLOR);
+const httpUrl = (value) => (/^https?:\/\/\S+$/i.test(value || "") ? value : undefined);
+const hexColor = (value) => (/^#?[0-9a-f]{6}$/i.test(value || "") ? `#${value.replace("#", "")}` : null);
+const clip = (value, max) => value.slice(0, max);
 
-    const authorName = replaceVariables(settings[`${prefix}EmbedAuthorName`], member);
+function buildEmbed(client, settings, prefix, member) {
+    // Nilai dari dashboard disaring dulu: warna/URL/panjang yang tidak valid
+    // membuat EmbedBuilder melempar error dan pesan tidak terkirim sama sekali.
+    const embed = new EmbedBuilder().setColor(hexColor(settings[`${prefix}EmbedColor`]) || client.color || DEFAULT_COLOR);
+
+    const authorName = clip(replaceVariables(settings[`${prefix}EmbedAuthorName`], member), 256);
     const authorIcon = resolveMediaUrl(settings[`${prefix}EmbedAuthorIcon`]);
     if (authorName || authorIcon) {
         embed.setAuthor({
             name: authorName || "\u200b",
-            url: settings[`${prefix}EmbedAuthorUrl`] || undefined,
+            url: httpUrl(settings[`${prefix}EmbedAuthorUrl`]),
             iconURL: authorIcon || undefined
         });
     }
 
-    const title = replaceVariables(settings[`${prefix}EmbedTitle`], member);
+    const title = clip(replaceVariables(settings[`${prefix}EmbedTitle`], member), 256);
     if (title) embed.setTitle(title);
 
-    const desc = replaceVariables(settings[`${prefix}EmbedDesc`], member);
+    const desc = clip(replaceVariables(settings[`${prefix}EmbedDesc`], member), 4096);
     if (desc) embed.setDescription(desc);
 
     const thumbnail = resolveMediaUrl(settings[`${prefix}EmbedThumbnail`]);
@@ -45,7 +52,7 @@ function buildEmbed(client, settings, prefix, member) {
     const image = resolveMediaUrl(settings[`${prefix}EmbedImage`]);
     if (image) embed.setImage(image);
 
-    const footerText = replaceVariables(settings[`${prefix}EmbedFooterText`], member);
+    const footerText = clip(replaceVariables(settings[`${prefix}EmbedFooterText`], member), 2048);
     const footerIcon = resolveMediaUrl(settings[`${prefix}EmbedFooterIcon`]);
     if (footerText || footerIcon) {
         embed.setFooter({ text: footerText || "\u200b", iconURL: footerIcon || undefined });
@@ -55,25 +62,24 @@ function buildEmbed(client, settings, prefix, member) {
     const validFields = fields
         .filter((f) => f && f.name && f.value)
         .slice(0, 25)
-        .map((f) => ({ name: replaceVariables(f.name, member), value: replaceVariables(f.value, member), inline: !!f.inline }));
+        .map((f) => ({
+            name: clip(replaceVariables(f.name, member), 256),
+            value: clip(replaceVariables(f.value, member), 1024),
+            inline: !!f.inline
+        }));
     if (validFields.length > 0) embed.addFields(validFields);
 
+    // Discord menolak embed yang cuma berisi warna.
+    if (!authorName && !title && !desc && !thumbnail && !image && !footerText && validFields.length === 0) {
+        embed.setDescription("\u200b");
+    }
     return embed;
 }
 
-/**
- * Bangun attachment gambar buat mode "card" - render lewat Canvas
- * (welcomeCard.js), PERSIS niat "Attachment Image Card" (nama fiturnya aja
- * udah "Attach", bukan "Embed" - dua hal yang beda di Discord). Kalau
- * generate gambarnya gagal karena alasan apa pun (mis. background URL rusak
- * total), return null - caller tetap kirim `content`-nya, cuma tanpa card
- * (fail-safe, jangan sampai member baru nggak dapet welcome message sama
- * sekali gara-gara rendering gambar doang yang error).
- */
 async function buildCardAttachment(settings, prefix, member, filenamePrefix) {
     try {
         const buffer = await generateCardImage({
-            bgUrl: resolveMediaUrl(settings[`${prefix}CardBg`]),
+            background: resolveImageSource(settings[`${prefix}CardBg`]),
             mainText: replaceVariables(settings[`${prefix}Text`], member),
             subtext: replaceVariables(settings[`${prefix}Subtext`], member),
             textColor: settings[`${prefix}TextColor`],
@@ -95,7 +101,14 @@ async function sendAndMaybeDm(member, settings, prefix, channel) {
     const content = replaceVariables(settings[`${prefix}Content`], member);
     const messageType = settings[`${prefix}MessageType`] || "card";
 
-    const payload = { content: content || undefined };
+    // Hanya member yang bersangkutan dan role yang ditulis admin di template
+    // yang boleh ter-ping (bukan @everyone dari nama user, misalnya).
+    const template = String(settings[`${prefix}Content`] ?? "");
+    const roles = [...template.matchAll(/<@&(\d+)>/g)].map((match) => match[1]);
+    const payload = {
+        content: content.slice(0, 2000) || undefined,
+        allowedMentions: { users: [member.id], roles: [...new Set(roles)].slice(0, 100) }
+    };
     if (messageType === "card") {
         const attachment = await buildCardAttachment(settings, prefix, member, prefix);
         if (attachment) payload.files = [attachment];
@@ -136,8 +149,13 @@ async function handleMemberAdd(member) {
     const roleAssignEnabled = settings.roleAssignEnabled !== false;
     if (roleAssignEnabled) {
         const autoRoles = Array.isArray(settings.autoRoles) ? settings.autoRoles : [];
+        const botMember = autoRoles.length ? await member.guild.members.fetchMe() : null;
         for (const roleId of autoRoles) {
-            await member.roles.add(roleId).catch((error) =>
+            if (!isAutoAssignableRole(member.guild.roles.cache.get(roleId), botMember)) {
+                console.log(`[WELCOME] Auto-role ${roleId} dilewati (tidak ada, di atas bot, atau role Administrator)`);
+                continue;
+            }
+            await member.roles.add(roleId, "Auto-role").catch((error) =>
                 console.log(`[WELCOME] Gagal assign auto-role ${roleId} ke ${member.id}:`, error.message)
             );
         }

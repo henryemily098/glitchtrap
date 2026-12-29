@@ -8,10 +8,13 @@ public class DiscordAuthenticationToken extends AbstractAuthenticationToken {
     private final String discordUserId;
     private final String discordAccessToken;
 
-    public DiscordAuthenticationToken(String discordUserId, String discordAccessToken) {
+    private final String sessionId;
+
+    public DiscordAuthenticationToken(String discordUserId, String discordAccessToken, String sessionId) {
         super(AuthorityUtils.NO_AUTHORITIES);
         this.discordUserId = discordUserId;
         this.discordAccessToken = discordAccessToken;
+        this.sessionId = sessionId;
         setAuthenticated(true);
     }
 
@@ -27,6 +30,10 @@ public class DiscordAuthenticationToken extends AbstractAuthenticationToken {
 
     public String getDiscordUserId() {
         return discordUserId;
+    }
+
+    public String getSessionId() {
+        return sessionId;
     }
 
     public String getDiscordAccessToken() {

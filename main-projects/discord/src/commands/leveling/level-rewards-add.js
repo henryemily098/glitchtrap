@@ -1,5 +1,6 @@
+const { PermissionFlagsBits } = require("discord.js");
 const { reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { isModerator } = require("../../utils/moderationHelper");
+const { isServerStaff } = require("../../utils/moderationHelper");
 const { addReward } = require("../../utils/leveling");
 const { t } = require("../../utils/i18n");
 
@@ -17,7 +18,7 @@ module.exports = {
         const guild = source.guild;
         const invokerMember = source.member;
 
-        if (!(await isModerator(invokerMember, guild))) {
+        if (!(await isServerStaff(invokerMember, guild))) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
         }
 
@@ -35,6 +36,22 @@ module.exports = {
         }
         if (!roleId) {
             return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.mentionUser"))] });
+        }
+
+        // Tanpa cek ini, staff bisa menjadikan role admin sebagai "reward" lalu
+        // menaikkan level dirinya sendiri untuk mengambil role tersebut.
+        const role = guild.roles.cache.get(roleId);
+        const botMember = await guild.members.fetchMe();
+        let roleError = null;
+        if (!role || role.id === guild.id || role.managed || role.permissions.has(PermissionFlagsBits.Administrator)) {
+            roleError = "leveling.rewards.invalidRole";
+        } else if (guild.ownerId !== invokerMember.id && role.position >= invokerMember.roles.highest.position) {
+            roleError = "leveling.rewards.roleTooHigh";
+        } else if (role.position >= botMember.roles.highest.position) {
+            roleError = "leveling.rewards.roleTooHighBot";
+        }
+        if (roleError) {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, roleError))] });
         }
 
         try {

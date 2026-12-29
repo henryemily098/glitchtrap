@@ -20,6 +20,7 @@ public class GuildCacheService {
     public static final String STARBOARD_PREFIX = "guild:starboard:";
     public static final String WELCOME_PREFIX = "guild:welcome:";
     public static final String MINIGAMES_PREFIX = "guild:minigames:";
+    public static final String BADWORDS_PREFIX = "guild:badwords:";
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;

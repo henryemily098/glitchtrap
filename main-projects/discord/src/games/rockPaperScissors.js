@@ -1,4 +1,4 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType } = require("discord.js");
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags } = require("discord.js");
 const { t } = require("../utils/i18n");
 
 const CHOICES = ["rock", "paper", "scissors"];
@@ -61,14 +61,14 @@ async function start({ source, lang }) {
             if (!CHOICES.includes(choice)) return;
 
             if (picks.has(interaction.user.id)) {
-                await interaction.reply({ content: t(lang, "minigames.rps.alreadyChosen"), ephemeral: true }).catch(() => {});
+                await interaction.reply({ content: t(lang, "minigames.rps.alreadyChosen"), flags: MessageFlags.Ephemeral }).catch(() => {});
                 return;
             }
 
             picks.set(interaction.user.id, choice);
             await interaction.reply({
                 content: t(lang, "minigames.rps.chosenEphemeral", { choice: `${EMOJI[choice]} ${t(lang, `minigames.rps.choices.${choice}`)}` }),
-                ephemeral: true
+                flags: MessageFlags.Ephemeral
             }).catch(() => {});
 
             if (picks.size === 1) {

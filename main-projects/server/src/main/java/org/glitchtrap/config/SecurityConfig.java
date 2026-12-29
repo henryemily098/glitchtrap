@@ -3,6 +3,7 @@ package org.glitchtrap.config;
 import org.glitchtrap.security.JwtAuthenticationFilter;
 import org.glitchtrap.security.RestAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.config.Customizer;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -28,6 +29,8 @@ public class SecurityConfig {
         http
                 // API stateless berbasis Bearer token (bukan cookie/session) -> CSRF tidak relevan di sini.
                 .csrf(csrf -> csrf.disable())
+                // Preflight CORS dijawab Spring (nginx tidak lagi menambah header CORS).
+                .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(restAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth

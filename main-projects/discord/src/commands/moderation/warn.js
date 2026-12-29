@@ -4,6 +4,7 @@ const { resolveTargetMember, resolveReason, canModerate, notifyTarget, sendModLo
 const { addWarning } = require("../../utils/warnings");
 const { getPunishmentRules } = require("../../utils/guildConfig");
 const { t } = require("../../utils/i18n");
+const { scheduleTempBan, cancelTempBan } = require("../../utils/tempBans");
 
 const ACTION_PERMISSION = {
     TIMEOUT: PermissionFlagsBits.ModerateMembers,
@@ -18,6 +19,9 @@ const ACTION_PERMISSION = {
  * (timeout/kick/ban) dijalankan OTOMATIS - ini yang bikin sistem warning di
  * dashboard beneran "hidup", bukan cuma angka doang.
  */
+// Durasi dari dashboard disimpan dalam DETIK.
+const MAX_TIMEOUT_SECONDS = 28 * 24 * 60 * 60;
+
 async function applyEscalationIfAny(guild, targetMember, botMember, warningCount) {
     const rules = await getPunishmentRules(guild.id);
     const rule = rules.find((r) => r.warningCount === warningCount);
@@ -27,15 +31,20 @@ async function applyEscalationIfAny(guild, targetMember, botMember, warningCount
     if (!permission || !botMember.permissions.has(permission)) return null;
     if (targetMember.roles.highest.position >= botMember.roles.highest.position) return null;
 
+    const seconds = Number(rule.duration) || 0;
+    const reason = `Auto-eskalasi: ${warningCount} warning`;
+
     try {
-        if (rule.action === "TIMEOUT" && rule.duration) {
-            await targetMember.timeout(rule.duration, `Auto-eskalasi: ${warningCount} warning`);
+        if (rule.action === "TIMEOUT") {
+            if (seconds <= 0) return null;
+            // discord.js minta milidetik.
+            await targetMember.timeout(Math.min(seconds, MAX_TIMEOUT_SECONDS) * 1000, reason);
         } else if (rule.action === "KICK") {
-            await targetMember.kick(`Auto-eskalasi: ${warningCount} warning`);
+            await targetMember.kick(reason);
         } else if (rule.action === "BAN") {
-            await guild.members.ban(targetMember.id, { reason: `Auto-eskalasi: ${warningCount} warning` });
-        } else {
-            return null;
+            await guild.members.ban(targetMember.id, { reason });
+            if (seconds > 0) await scheduleTempBan(guild.id, targetMember.id, seconds);
+            else await cancelTempBan(guild.id, targetMember.id);
         }
         return rule;
     } catch (error) {

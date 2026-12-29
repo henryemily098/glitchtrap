@@ -5,6 +5,8 @@ const {
     EmbedBuilder,
     Events,
     GatewayIntentBits,
+    InteractionContextType,
+    MessageFlags,
     Partials,
     REST,
     Routes
@@ -22,7 +24,12 @@ const { registerMusicCommandListener } = require("./utils/musicCommandListener")
 const { handleLevelingMessage } = require("./utils/levelingHandler");
 const { handleStarboardReaction } = require("./utils/starboardHandler");
 const { handleMemberAdd, handleMemberRemove } = require("./utils/welcomeHandler");
-const { isFeatureEnabled } = require("./utils/guildConfig");
+const { isFeatureEnabled, getPrefix } = require("./utils/guildConfig");
+const { runAutoMod } = require("./utils/automod");
+const { startTempBanScheduler } = require("./utils/tempBans");
+const { handleVoiceStateUpdate, clearIdleTimer } = require("./utils/voiceIdle");
+const { handleTrackError } = require("./utils/playbackFallback");
+const { scheduleAutoDefer } = require("./utils/commandHelper");
 const { t, getGuildLanguage } = require("./utils/i18n");
 const { startHeartbeat } = require("./utils/botHeartbeat");
 
@@ -47,7 +54,10 @@ const client = new Client({
         Partials.User
     ],
     shards: getInfo().SHARD_LIST,
-    shardCount: getInfo().TOTAL_SHARDS
+    shardCount: getInfo().TOTAL_SHARDS,
+    // Default: tidak pernah ping @everyone/@here atau role. Fitur yang memang
+    // perlu ping role (welcome) mengaturnya sendiri.
+    allowedMentions: { parse: ["users"], repliedUser: true }
 });
 
 const endHandle = async(player, isRemovedDJ=false) => {
@@ -80,8 +90,12 @@ const endHandle = async(player, isRemovedDJ=false) => {
         }
     }
 }
+// Track dari dashboard punya requester non-snowflake, jangan dijadikan mention.
+const requesterLabel = (track) =>
+    /^\d{15,25}$/.test(track.requester?.id ?? "") ? `<@${track.requester.id}>` : (track.requester?.username ?? "Unknown");
 const lavalink = new Lavalink(client);
 lavalink.on("trackStart", async(player, track, paylod) => {
+    client.voteSkips.delete(player.guildId);
     let channel = client.channels.cache.get(player.options.textChannelId);
     if(channel) {
         try {
@@ -91,7 +105,7 @@ lavalink.on("trackStart", async(player, track, paylod) => {
                     iconURL: client.user.displayAvatarURL({ size: 1024 }),
                     name: "Now Playing"
                 })
-                .setDescription(`[${track.info.title}](${track.info.uri}) - [<@${track.requester.id}>]`)
+                .setDescription(`[${track.info.title}](${track.info.uri}) - [${requesterLabel(track)}]`)
                 .setThumbnail(track.info.artworkUrl);
             let message = await channel.send({ embeds: [embed] });
             client.messageController.set(paylod.guildId, message);
@@ -103,6 +117,8 @@ lavalink.on("trackStart", async(player, track, paylod) => {
 });
 lavalink.on("playerDestroy", (player) => {
     endHandle(player, true);
+    clearIdleTimer(player.guildId);
+    lastPlayerUpdateBroadcast.delete(player.guildId);
     broadcastState(client, player.guildId, null).catch(console.log);
 });
 lavalink.on("trackEnd", (player) => {
@@ -137,6 +153,13 @@ lavalink.on("playerUpdate", (player) => {
 client.cluster = new ClusterClient(client);
 client.machine = new Shard(client.cluster);
 
+lavalink.on("trackError", (player, track, payload) => {
+    handleTrackError(client, player, track, payload).catch((error) => console.log("[MUSIC] trackError:", error));
+});
+lavalink.nodeManager.on("connect", (node) => console.log(`[LAVALINK] Node ${node.id} tersambung`));
+lavalink.nodeManager.on("disconnect", (node, reason) => console.log(`[LAVALINK] Node ${node.id} terputus:`, reason?.code ?? reason));
+lavalink.nodeManager.on("error", (node, error) => console.log(`[LAVALINK] Node ${node.id} error:`, error?.message ?? error));
+
 client.lavalink = lavalink;
 client.commands = new Collection();
 
@@ -145,7 +168,6 @@ client.messageController = new Collection();
 client.voteSkips = new Collection();
 
 client.color = "#e4b400";
-client.prefix = "!";
 
 const folders = fs.readdirSync("./src/commands");
 for (let i = 0; i < folders.length; i++) {
@@ -169,12 +191,15 @@ for (let i = 0; i < folders.length; i++) {
 }
 
 (async() => {
+    // Cukup satu cluster yang mendaftarkan command global.
+    if ((getInfo().CLUSTER ?? 0) !== 0) return;
     try {
         const mapCommands = client.commands.map(cmd => {
             let data = {};
             data["name"] = cmd.data.name;
             data["description"] = cmd.data.description;
             if(cmd.data.options) data["options"] = cmd.data.options;
+            data["contexts"] = [InteractionContextType.Guild]; // tidak bisa dipakai di DM
             return data;
         });
         const commands = [
@@ -207,6 +232,7 @@ client.on(Events.ClientReady, (readyClient) => {
     // Publish status/latency bot ke Redis buat dibaca halaman Admin
     // dashboard (backend Java) - lihat javadoc botHeartbeat.js.
     startHeartbeat(readyClient);
+    startTempBanScheduler(readyClient);
 });
 /**
  * Satu titik gerbang buat SEMUA command (prefix maupun slash) - dicek di
@@ -222,7 +248,7 @@ async function dispatchCommand(command, source, args, type) {
         const enabled = await isFeatureEnabled(guildId, command.data.featureFlag);
         if (!enabled) {
             const content = t(lang, "common.featureDisabled", { feature: command.data.featureFlag });
-            const payload = { content, ephemeral: true };
+            const payload = { content, flags: MessageFlags.Ephemeral };
             if (type === "interaction") await source.reply(payload).catch(console.log);
             else await source.reply({ content }).catch(console.log);
             return;
@@ -232,30 +258,49 @@ async function dispatchCommand(command, source, args, type) {
     return command.run(source, args, type, lang);
 }
 
-client.on(Events.MessageCreate, (message) => {
-    if(message.author.bot) return;
+async function handleMessage(message) {
+    if (message.author.bot || !message.guild) return;
+
+    const prefix = await getPrefix(message.guildId);
+    const isCommand = message.content.toLowerCase().startsWith(prefix.toLowerCase());
+    const args = isCommand ? message.content.slice(prefix.length).trim().split(/\s+/) : [];
+    const commandName = args.shift()?.toLowerCase();
+    const command = commandName ? client.commands.get(commandName) : undefined;
+
+    // Auto-mod duluan: pesan yang dihapus tidak dapat XP dan tidak dijalankan.
+    // Link di command /play tidak dianggap pelanggaran anti-link.
+    const allowLinks = command?.data?.name === "play";
+    if (await runAutoMod(client, message, { allowLinks })) return;
 
     // Leveling System memberi XP untuk SETIAP pesan (bukan cuma yang bukan
     // command) - dijalankan terpisah (fire-and-forget) dari flow command di
     // bawah, supaya gagalnya satu tidak pernah mem-block yang lain.
     handleLevelingMessage(client, message).catch((error) => console.log("[LEVELING] Unhandled error:", error));
 
-    if(!message.content.startsWith(client.prefix)) return;
-
-    const prefixLength = client.prefix.length;
-    const args = message.content.slice(prefixLength).trim().split(" ");
-    
-    const commandName = args.shift().toLowerCase();
-    const command = client.commands.get(commandName);
-    if(!command) {
-        getGuildLanguage(message.guildId).then((lang) => {
-            message
-                .reply({ content: t(lang, "common.commandNotFound", { command: commandName }) })
-                .catch(console.log);
-        });
+    if (!commandName) return;
+    if (!command) {
+        const lang = await getGuildLanguage(message.guildId);
+        await message.reply({ content: t(lang, "common.commandNotFound", { command: commandName.slice(0, 50) }) });
         return;
     }
-    dispatchCommand(command, message, args, "message").catch(console.log);
+    await dispatchCommand(command, message, args, "message");
+}
+
+client.on(Events.MessageCreate, (message) => {
+    handleMessage(message).catch((error) => console.log("[COMMAND] Unhandled error:", error));
+});
+// Tanpa ini, filter bisa dilewati dengan mengedit pesan yang sudah terkirim.
+client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
+    try {
+        const message = newMessage.partial ? await newMessage.fetch() : newMessage;
+        if (oldMessage.content === message.content) return;
+        await runAutoMod(client, message, { isEdit: true });
+    } catch (error) {
+        console.log("[AUTOMOD] Gagal cek pesan yang diedit:", error.message);
+    }
+});
+client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+    handleVoiceStateUpdate(client, oldState, newState);
 });
 client.on(Events.MessageReactionAdd, (reaction, user) => {
     handleStarboardReaction(reaction, user).catch((error) => console.log("[STARBOARD] Unhandled error:", error));
@@ -295,12 +340,16 @@ client.on(Events.InteractionCreate, (interaction) => {
         if(!command) {
             getGuildLanguage(interaction.guildId).then((lang) => {
                 interaction
-                    .reply({ content: t(lang, "common.commandNotFound", { command: interaction.commandName }), ephemeral: true })
+                    .reply({ content: t(lang, "common.commandNotFound", { command: interaction.commandName }), flags: MessageFlags.Ephemeral })
                     .catch(console.log);
             });
             return;
         }
-        dispatchCommand(command, interaction, [], "interaction").catch(console.log);
+        if (!interaction.inGuild()) return;
+        const cancelAutoDefer = scheduleAutoDefer(interaction);
+        dispatchCommand(command, interaction, [], "interaction")
+            .catch(console.log)
+            .finally(cancelAutoDefer);
     }
 })
 client.login(process.env.TOKEN);

@@ -1,12 +1,13 @@
 const { reply, errorEmbed, successEmbed } = require("../../utils/commandHelper");
-const { executeMusicAction, isMusicController } = require("../../utils/musicActions");
+const { executeMusicAction, checkMusicAccess } = require("../../utils/musicActions");
 const { t } = require("../../utils/i18n");
 
 module.exports = {
     data: { name: "shuffle", description: "Acak urutan antrean", featureFlag: "music_enabled" },
     async run(source, args, type, lang) {
-        if (!(await isMusicController(source.client, source.member, source.guild))) {
-            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, "common.noPermissionInvoker"))] });
+        const denied = await checkMusicAccess(source.client, source.member, source.guild);
+        if (denied) {
+            return reply(source, type, { embeds: [errorEmbed(source.client, t(lang, denied))] });
         }
 
         const guildId = source.guildId ?? source.guild?.id;
