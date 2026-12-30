@@ -27,7 +27,7 @@ public class MusicService {
     private static final Set<String> ALLOWED_ACTIONS = Set.of(
             "PAUSE", "RESUME", "SKIP", "STOP", "LEAVE",
             "SET_VOLUME", "SHUFFLE", "LOOP", "REMOVE_TRACK", "ADD_TRACK",
-            "REORDER_TRACK", "SKIP_TO"
+            "REORDER_TRACK", "SKIP_TO", "SET_FILTER"
     );
 
     private final WebClient lavalinkWebClient;

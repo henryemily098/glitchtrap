@@ -87,21 +87,34 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
 
     const [displayPosition, setDisplayPosition] = useState(track?.position || 0);
 
+    const playbackRate =
+        status.playbackRate ??
+        (status.filter === "nightcore" ? 1.2 : status.filter === "vaporwave" ? 0.85 : 1);
+
     useEffect(() => {
-        setDisplayPosition(track?.position || 0);
-        if (!status.isPlaying || !track) return;
+        if (!track) {
+            setDisplayPosition(0);
+            return;
+        }
 
         const baseline = track.position || 0;
-        const startedAt = status.updatedAt || Date.now();
+        if (!status.isPlaying) {
+            setDisplayPosition(baseline);
+            return;
+        }
 
-        const interval = setInterval(() => {
-            const elapsed = Date.now() - startedAt;
+        const startedAt = status.updatedAt || Date.now();
+        const update = () => {
+            const elapsed = Math.max(0, Date.now() - startedAt) * playbackRate;
             setDisplayPosition(Math.min(baseline + elapsed, track.duration));
-        }, 500);
+        };
+
+        update();
+        const interval = setInterval(update, 250);
 
         return () => clearInterval(interval);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [track?.id, track?.position, status.updatedAt, status.isPlaying]);
+    }, [track?.id, track?.position, status.updatedAt, status.isPlaying, playbackRate]);
 
     const progressPercentage = track && track.duration ? (displayPosition / track.duration) * 100 : 0;
 

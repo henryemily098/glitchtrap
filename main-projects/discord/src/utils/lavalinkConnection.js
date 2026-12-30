@@ -60,7 +60,9 @@ class Lavalink extends LavalinkManager {
                 // voiceIdle.js), supaya player tidak menggantung di node.
                 defaultSearchPlatform: "ytsearch",
                 onDisconnect: { destroyPlayer: true },
-                onEmptyQueue: { destroyAfterMs: 60_000 }
+                onEmptyQueue: { destroyAfterMs: 60_000 },
+                applyVolumeAsFilter: false,
+                instaUpdateFiltersFix: true
             },
             client: {
                 id: process.env.CLIENT_ID,

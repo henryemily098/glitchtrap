@@ -19,7 +19,7 @@ const {
     Shard
 } = require('discord-cross-hosting');
 const Lavalink = require("./utils/lavalinkConnection");
-const { broadcastState } = require("./utils/musicState");
+const { broadcastState, getPlaybackRate, getEffectivePosition, setMediaClock } = require("./utils/musicState");
 const { registerMusicCommandListener } = require("./utils/musicCommandListener");
 const { handleLevelingMessage } = require("./utils/levelingHandler");
 const { handleStarboardReaction } = require("./utils/starboardHandler");
@@ -114,6 +114,8 @@ lavalink.on("trackStart", async(player, track, paylod) => {
             console.log(error);
         }
     }
+    const activeFilter = typeof player.getData === "function" ? player.getData("audioFilter") : null;
+    setMediaClock(player, 0, { rate: getPlaybackRate(activeFilter), paused: false });
     broadcastState(client, player.guildId, player).catch(console.log);
 });
 lavalink.on("playerDestroy", (player) => {

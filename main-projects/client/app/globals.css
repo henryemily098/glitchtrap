@@ -26,28 +26,76 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Custom Scrollbar untuk Antrean Musik Cyberpunk */
+/* ============================================================================
+   Global Custom Scrollbar (Vertical & Horizontal) — Glitchtrap Dark Cyber Theme
+   Berlaku untuk seluruh halaman & container scroll di frontend/client
+   ============================================================================ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 68, 68, 0.32) #09070c;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #09070c;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.35), rgba(239, 68, 68, 0.38));
+  border: 2px solid #09070c;
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.35), rgba(239, 68, 68, 0.38));
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.6), rgba(239, 68, 68, 0.65));
+}
+
+*::-webkit-scrollbar-thumb:horizontal:hover {
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.6), rgba(239, 68, 68, 0.65));
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: rgba(239, 68, 68, 0.85);
+}
+
+*::-webkit-scrollbar-corner {
+  background: #09070c;
+}
+
+/* Custom Scrollbar lebih tipis untuk Antrean Musik / Panel Kompak */
 .custom-scrollbar-cyber {
   scrollbar-width: thin;
-  scrollbar-color: rgba(239, 68, 68, 0.2) transparent;
+  scrollbar-color: rgba(239, 68, 68, 0.25) transparent;
 }
 
 .custom-scrollbar-cyber::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 
 .custom-scrollbar-cyber::-webkit-scrollbar-track {
   background: rgba(10, 10, 10, 0.4);
-  border-radius: 6px;
+  border-radius: 9999px;
 }
 
 .custom-scrollbar-cyber::-webkit-scrollbar-thumb {
-  background: rgba(239, 68, 68, 0.2);
-  border: 1px solid rgba(38, 38, 38, 1); /* Menyesuaikan border-neutral-800 */
-  border-radius: 6px;
-  transition: background-color 0.2s ease;
+  background: rgba(239, 68, 68, 0.25);
+  border: 1px solid rgba(38, 38, 38, 1);
+  border-radius: 9999px;
 }
 
 .custom-scrollbar-cyber::-webkit-scrollbar-thumb:hover {
-  background: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.55);
+}
+
+.custom-scrollbar-cyber::-webkit-scrollbar-corner {
+  background: transparent;
 }

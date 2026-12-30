@@ -17,6 +17,7 @@ import {
     BsVolumeUpFill
 } from "react-icons/bs";
 import Navbar from "@/components/Navbar";
+import LyricsPanel from "@/components/music/LyricsPanel";
 import defaultGuildIcon from "@/assets/logo.png";
 
 type LoopMode = "off" | "queue" | "track";
@@ -43,6 +44,8 @@ interface PublicPlayerState {
     voiceChannel: string | null;
     volume: number;
     loopMode: LoopMode;
+    filter?: string;
+    playbackRate?: number;
     queue: Track[];
     updatedAt: number;
 }
@@ -193,24 +196,37 @@ export default function Component({ user, serverId, initialLang, initialData, er
     const queueStart = queuePage * QUEUE_PAGE_SIZE;
     const pageTracks = queue.slice(queueStart, queueStart + QUEUE_PAGE_SIZE);
 
+    const playbackRate =
+        player?.playbackRate ??
+        (player?.filter === "nightcore" ? 1.2 : player?.filter === "vaporwave" ? 0.85 : 1);
+
     // Interpolasi progress bar lokal agar bergerak mulus di antara interval polling
     const [displayPosition, setDisplayPosition] = useState(track?.position || 0);
 
     useEffect(() => {
-        setDisplayPosition(track?.position || 0);
-        if (!player?.isPlaying || !track) return;
+        if (!track) {
+            setDisplayPosition(0);
+            return;
+        }
 
         const baseline = track.position || 0;
-        const startedAt = player.updatedAt || Date.now();
+        if (!player?.isPlaying) {
+            setDisplayPosition(baseline);
+            return;
+        }
 
-        const interval = setInterval(() => {
-            const elapsed = Date.now() - startedAt;
-            const maxDur = track.duration || Infinity;
+        const startedAt = player.updatedAt || Date.now();
+        const maxDur = track.duration || Infinity;
+        const update = () => {
+            const elapsed = Math.max(0, Date.now() - startedAt) * playbackRate;
             setDisplayPosition(Math.min(baseline + elapsed, maxDur));
-        }, 500);
+        };
+
+        update();
+        const interval = setInterval(update, 250);
 
         return () => clearInterval(interval);
-    }, [track?.id, track?.position, track?.duration, player?.updatedAt, player?.isPlaying]);
+    }, [track?.id, track?.position, track?.duration, player?.updatedAt, player?.isPlaying, playbackRate]);
 
     const progressPercentage =
         track && track.duration && track.duration > 0
@@ -249,7 +265,7 @@ export default function Component({ user, serverId, initialLang, initialData, er
         <div className="bg-[#0c0a0f] text-gray-100 min-h-screen font-sans selection:bg-red-500 selection:text-black">
             <Navbar user={user} currentLang={lang} changeLang={onLanguageChange} />
 
-            <main className="pt-28 pb-16 px-4 max-w-3xl mx-auto space-y-6 font-mono">
+            <main className="pt-28 pb-16 px-4 md:px-8 max-w-6xl mx-auto space-y-6 font-mono">
                 {/* HEADER SERVER */}
                 <div className="flex flex-col items-center text-center gap-3">
                     <div className="inline-flex items-center gap-2 px-2.5 py-0.5 text-[10px] text-red-400 bg-red-950/40 border border-red-500/30 rounded-full">
@@ -291,8 +307,12 @@ export default function Component({ user, serverId, initialLang, initialData, er
                     </div>
                 </div>
 
-                {/* CURRENT TRACK CARD */}
-                <section className="p-5 md:p-6 bg-neutral-900/30 border border-neutral-900 rounded-2xl space-y-5 shadow-[0_0_40px_rgba(0,0,0,0.35)]">
+                {/* GRID UTAMA (SEPERTI DASHBOARD MUSIC) */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 items-stretch w-full">
+                    {/* KOLOM KIRI: AUDIO PLAYER & LIRIK */}
+                    <div className="lg:col-span-2 flex flex-col gap-6">
+                        {/* CURRENT TRACK CARD */}
+                        <section className="p-5 md:p-6 bg-neutral-900/30 border border-neutral-900 rounded-2xl space-y-5 shadow-[0_0_40px_rgba(0,0,0,0.35)]">
                     {/* DJ & VOICE CHANNEL */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-neutral-900/70">
                         <div className="flex items-center gap-3 p-3 bg-neutral-950/60 border border-neutral-900 rounded-lg min-w-0">
@@ -434,8 +454,20 @@ export default function Component({ user, serverId, initialLang, initialData, er
                     </div>
                 </section>
 
-                {/* QUEUE LIST */}
-                <section className="p-5 md:p-6 bg-neutral-900/30 border border-neutral-900 rounded-2xl space-y-4">
+                {/* LYRICS (SPOTIFY-STYLE SYNCED) */}
+                <LyricsPanel
+                    track={track}
+                    isPlaying={Boolean(player.isPlaying)}
+                    updatedAt={player.updatedAt}
+                    filter={player.filter}
+                    playbackRate={playbackRate}
+                    lang={lang}
+                        />
+                    </div>
+
+                    {/* KOLOM KANAN: QUEUE LIST */}
+                    <div className="w-full h-[450px] lg:h-0 lg:min-h-full flex flex-col">
+                        <section className="p-5 md:p-6 bg-neutral-900/30 border border-neutral-900 rounded-2xl flex flex-col h-full min-h-0 space-y-4">
                     <div className="flex items-center justify-between gap-3 pb-3 border-b border-neutral-900/70">
                         <div className="flex items-center gap-2 text-xs font-bold text-white tracking-wider">
                             <BsMusicNoteList className="w-4 h-4 text-purple-400" />
@@ -452,7 +484,7 @@ export default function Component({ user, serverId, initialLang, initialData, er
                         </div>
                     ) : (
                         <>
-                            <ul className="divide-y divide-neutral-900/60">
+                            <ul className="divide-y divide-neutral-900/60 flex-1 overflow-y-auto pr-1 custom-scrollbar-cyber">
                                 {pageTracks.map((item, idx) => {
                                     const globalIdx = queueStart + idx;
                                     return (
@@ -519,7 +551,9 @@ export default function Component({ user, serverId, initialLang, initialData, er
                             )}
                         </>
                     )}
-                </section>
+                        </section>
+                    </div>
+                </div>
 
                 <p className="text-center text-[10px] text-gray-700 font-sans pt-2">{t.poweredBy}</p>
             </main>

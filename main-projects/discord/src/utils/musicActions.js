@@ -1,5 +1,5 @@
 const { PermissionFlagsBits } = require("discord.js");
-const { broadcastState } = require("./musicState");
+const { broadcastState, getPlaybackRate, getEffectivePosition, setMediaClock } = require("./musicState");
 const { isModerator } = require("./moderationHelper");
 const { searchTracks } = require("./musicSearch");
 const { listListeners } = require("./voiceUtils");
@@ -85,37 +85,94 @@ async function applyAudioFilter(player, preset) {
         throw new Error("FILTER_MANAGER_UNAVAILABLE");
     }
 
-    if (typeof fm.resetFilters === "function") {
-        await fm.resetFilters();
+    // 1. Bersihkan EQ secara eksplisit (bug di lavalink-client v2.11.2:
+    //    resetFilters() TIDAK mengosongkan fm.equalizerBands sehingga EQ lama
+    //    tetap menempel saat ganti ke normal / nightcore / vaporwave / 8d / karaoke!)
+    fm.equalizerBands = Array.from({ length: 15 }, (_v, i) => ({ band: i, gain: 0 }));
+
+    // 2. Reset semua flag filter internal tanpa menembak 2 PATCH berturut-turut
+    if (fm.filters) {
+        fm.filters.nightcore = false;
+        fm.filters.vaporwave = false;
+        fm.filters.rotation = false;
+        fm.filters.karaoke = false;
+        fm.filters.lowPass = false;
+        fm.filters.tremolo = false;
+        fm.filters.vibrato = false;
+        fm.filters.volume = false;
+        fm.filters.audioOutput = "stereo";
     }
+
+    const filters = {
+        equalizer: fm.equalizerBands
+    };
 
     if (preset === "normal") {
-        // Already reset
-    } else if (EQ_PRESETS[preset]) {
-        if (typeof fm.setEQ === "function") {
-            await fm.setEQ(EQ_PRESETS[preset]);
+        // Semua band 0 & filter nonaktif
+    } else if (preset === "bassboost") {
+        const bands = fm.constructor?.EQList?.BassboostHigh ?? EQ_PRESETS.bassboost;
+        for (const { band, gain } of bands) {
+            if (band >= 0 && band < 15) fm.equalizerBands[band] = { band, gain };
         }
+        filters.equalizer = fm.equalizerBands;
+    } else if (preset === "pop") {
+        const bands = fm.constructor?.EQList?.Pop ?? EQ_PRESETS.pop;
+        for (const { band, gain } of bands) {
+            if (band >= 0 && band < 15) fm.equalizerBands[band] = { band, gain };
+        }
+        filters.equalizer = fm.equalizerBands;
+    } else if (preset === "rock") {
+        const bands = fm.constructor?.EQList?.Rock ?? EQ_PRESETS.rock;
+        for (const { band, gain } of bands) {
+            if (band >= 0 && band < 15) fm.equalizerBands[band] = { band, gain };
+        }
+        filters.equalizer = fm.equalizerBands;
+    } else if (preset === "electronic") {
+        const bands = fm.constructor?.EQList?.Electronic ?? EQ_PRESETS.electronic;
+        for (const { band, gain } of bands) {
+            if (band >= 0 && band < 15) fm.equalizerBands[band] = { band, gain };
+        }
+        filters.equalizer = fm.equalizerBands;
+    } else if (preset === "soft") {
+        for (const { band, gain } of EQ_PRESETS.soft) {
+            if (band >= 0 && band < 15) fm.equalizerBands[band] = { band, gain };
+        }
+        filters.equalizer = fm.equalizerBands;
     } else if (preset === "nightcore") {
-        if (typeof fm.setTimescale === "function") {
-            await fm.setTimescale({ speed: 1.2, pitch: 1.2, rate: 1.0 });
-        }
+        if (fm.filters) fm.filters.nightcore = true;
+        filters.timescale = { speed: 1.2, pitch: 1.2, rate: 1.0 };
     } else if (preset === "vaporwave") {
-        if (typeof fm.setTimescale === "function") {
-            await fm.setTimescale({ speed: 0.85, pitch: 0.85, rate: 1.0 });
-        }
+        if (fm.filters) fm.filters.vaporwave = true;
+        filters.timescale = { speed: 0.85, pitch: 0.85, rate: 1.0 };
     } else if (preset === "8d") {
-        if (typeof fm.setRotation === "function") {
-            await fm.setRotation({ rotationHz: 0.2 });
-        }
+        if (fm.filters) fm.filters.rotation = true;
+        filters.rotation = { rotationHz: 0.2 };
     } else if (preset === "karaoke") {
-        if (typeof fm.setKaraoke === "function") {
-            await fm.setKaraoke({ level: 1.0, monoLevel: 1.0, filterBand: 220.0, filterWidth: 100.0 });
-        }
+        if (fm.filters) fm.filters.karaoke = true;
+        filters.karaoke = { level: 1.0, monoLevel: 1.0, filterBand: 220.0, filterWidth: 100.0 };
     }
 
-    if (typeof player.set === "function") {
-        player.set("audioFilter", preset);
+    // Ambil posisi akurat memakai playbackRate LAMA sebelum mengganti filter
+    const previousFilter = typeof player.getData === "function" ? player.getData("audioFilter") : "normal";
+    const seekPos = Math.round(getEffectivePosition(player, getPlaybackRate(previousFilter)));
+
+    if (typeof player.setData === "function") {
+        player.setData("audioFilter", preset);
     }
+
+    // Kirim SATU request PATCH bersih ke Lavalink agar tidak race/saling menimpa
+    await player.node.updatePlayer({
+        guildId: player.guildId,
+        playerOptions: { filters }
+    });
+
+    // Seek singkat ke posisi saat ini agar efek langsung terdengar tanpa menunggu
+    // frameBufferDurationMs (5 detik) terkuras
+    if (player.playing && player.queue?.current && typeof player.seek === "function") {
+        await player.seek(seekPos).catch(() => {});
+    }
+
+    setMediaClock(player, seekPos, { rate: getPlaybackRate(preset), paused: Boolean(player.paused) });
 }
 
 /**
@@ -222,7 +279,10 @@ const actions = {
     async PAUSE(client, guildId) {
         const player = getPlayer(client, guildId);
         if (!player || !player.playing) return { ok: false, reason: "NO_ACTIVE_PLAYER" };
+        const activeFilter = typeof player.getData === "function" ? player.getData("audioFilter") : "normal";
+        const pos = getEffectivePosition(player, getPlaybackRate(activeFilter));
         await player.pause();
+        setMediaClock(player, pos, { rate: getPlaybackRate(activeFilter), paused: true });
         await sync(client, guildId, player);
         return { ok: true };
     },
@@ -230,7 +290,10 @@ const actions = {
     async RESUME(client, guildId) {
         const player = getPlayer(client, guildId);
         if (!player || !player.paused) return { ok: false, reason: "NO_ACTIVE_PLAYER" };
+        const activeFilter = typeof player.getData === "function" ? player.getData("audioFilter") : "normal";
+        const pos = getEffectivePosition(player, getPlaybackRate(activeFilter));
         await player.resume();
+        setMediaClock(player, pos, { rate: getPlaybackRate(activeFilter), paused: false });
         await sync(client, guildId, player);
         return { ok: true };
     },

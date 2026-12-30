@@ -71,6 +71,12 @@ public class PublicMusicController {
                             (loopStr.equals("off") || loopStr.equals("queue") || loopStr.equals("track"))) {
                         playerState.put("loopMode", loopStr);
                     }
+                    if (parsed.get("filter") instanceof String filterStr && !filterStr.isBlank()) {
+                        playerState.put("filter", filterStr);
+                    }
+                    if (parsed.get("playbackRate") instanceof Number rateNum) {
+                        playerState.put("playbackRate", rateNum.doubleValue());
+                    }
                     if (parsed.get("queue") != null) {
                         playerState.put("queue", parsed.get("queue"));
                     }

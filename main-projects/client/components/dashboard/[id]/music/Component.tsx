@@ -7,6 +7,7 @@ import Sidebar from "@/components/dashboard/[id]/Sidebar";
 import MusicPlayer from "@/components/dashboard/[id]/music/MusicPlayer";
 import MusicSearch from "@/components/dashboard/[id]/music/MusicSearch";
 import MusicQueue from "@/components/dashboard/[id]/music/MusicQueue";
+import LyricsPanel from "@/components/music/LyricsPanel";
 import {
     sendMusicAction,
     fetchPlayableVoiceChannels,
@@ -32,6 +33,7 @@ export interface MusicStatus {
     volume: number;
     loopMode?: "off" | "queue" | "track";
     filter?: string;
+    playbackRate?: number;
     queue: Track[];
     updatedAt?: number;
 }
@@ -58,6 +60,7 @@ const EMPTY_STATUS: MusicStatus = {
     volume: 100,
     loopMode: "off",
     filter: "normal",
+    playbackRate: 1,
     queue: []
 };
 
@@ -291,6 +294,15 @@ export default function MusicComponent({ user, serverId, initialLang, guildInfo,
                                     onAction={emitMusicAction} 
                                     lang={lang}
                                     isConnected={wsConnected}
+                                />
+                                <LyricsPanel
+                                    track={liveStatus.currentTrack}
+                                    isPlaying={liveStatus.isPlaying}
+                                    updatedAt={liveStatus.updatedAt}
+                                    filter={liveStatus.filter}
+                                    playbackRate={liveStatus.playbackRate}
+                                    lang={lang}
+                                    compact
                                 />
                                 <MusicSearch 
                                     serverId={serverId}
