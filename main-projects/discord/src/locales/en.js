@@ -212,5 +212,8 @@ module.exports = {
     "leveling.rewards.roleTooHigh": "You can only set reward roles below your own highest role.",
     "leveling.rewards.roleTooHighBot": "That role is above my highest role, so I can't assign it.",
     "music.fallback.used": "⚠️ YouTube couldn't play **{title}**. Queued the SoundCloud version instead: **{replacement}**",
-    "music.fallback.failed": "⚠️ Couldn't play **{title}**."
+    "music.fallback.failed": "⚠️ Couldn't play **{title}**.",
+    "music.filter.invalidPreset": "Invalid audio filter preset.",
+    "music.filter.set": "🎚️ Audio filter set to **{preset}**.",
+    "music.filter.reset": "🎚️ Audio filter reset to **Normal**."
 };

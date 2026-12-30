@@ -57,6 +57,32 @@ public class MusicController {
         return ResponseEntity.ok(musicService.search(query.trim()));
     }
 
+    @GetMapping("{id}/voice-channels")
+    public ResponseEntity<?> getPlayableVoiceChannels(@PathVariable("id") String guildId,
+                                                      Authentication authentication) {
+        DiscordAuthenticationToken auth = (DiscordAuthenticationToken) authentication;
+
+        if (!discordService.isUserEligible(auth.getDiscordUserId(), guildId, auth.getDiscordAccessToken())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new FailureResponse(HttpStatus.FORBIDDEN, "You're not allowed in this territory!"));
+        }
+
+        return ResponseEntity.ok(discordService.getPlayableVoiceChannels(guildId));
+    }
+
+    @GetMapping("{id}/text-channels")
+    public ResponseEntity<?> getPlayableTextChannels(@PathVariable("id") String guildId,
+                                                     Authentication authentication) {
+        DiscordAuthenticationToken auth = (DiscordAuthenticationToken) authentication;
+
+        if (!discordService.isUserEligible(auth.getDiscordUserId(), guildId, auth.getDiscordAccessToken())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new FailureResponse(HttpStatus.FORBIDDEN, "You're not allowed in this territory!"));
+        }
+
+        return ResponseEntity.ok(discordService.getPlayableTextChannels(guildId));
+    }
+
     @PostMapping("{id}/action")
     @SuppressWarnings("unchecked")
     public ResponseEntity<?> sendAction(@PathVariable("id") String guildId,

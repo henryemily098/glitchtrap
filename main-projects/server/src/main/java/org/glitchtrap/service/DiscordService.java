@@ -764,4 +764,160 @@ public class DiscordService {
             // Pesan sudah dihapus manual di Discord
         }
     }
+
+    /**
+     * Daftar voice channel (type 2) & stage channel (type 13) di guild di mana
+     * bot memiliki izin View Channel + Connect + Speak.
+     */
+    public List<Map<String, Object>> getPlayableVoiceChannels(String guildId) {
+        final long required = (1L << 10) | (1L << 20) | (1L << 21); // VIEW_CHANNEL | CONNECT | SPEAK
+        return getChannelsWithPermissions(guildId, java.util.Set.of(2, 13), required);
+    }
+
+    /**
+     * Daftar text channel (type 0) & announcement channel (type 5) di guild di mana
+     * bot memiliki izin View Channel + Send Messages + Embed Links.
+     */
+    public List<Map<String, Object>> getPlayableTextChannels(String guildId) {
+        final long required = (1L << 10) | (1L << 11) | (1L << 14); // VIEW_CHANNEL | SEND_MESSAGES | EMBED_LINKS
+        return getChannelsWithPermissions(guildId, java.util.Set.of(0, 5), required);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> getChannelsWithPermissions(
+            String guildId,
+            java.util.Set<Integer> allowedTypes,
+            long requiredPerms
+    ) {
+        final long PERM_ADMINISTRATOR = 1L << 3;
+
+        Map<String, Object> guild = getGuild(guildId);
+        if (guild == null || !(guild.get("channels") instanceof List<?> rawChannels)) {
+            return List.of();
+        }
+
+        // Ambil user ID bot sendiri
+        Map<String, Object> botUser = discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                .uri("/users/@me")
+                .header("Authorization", "Bot " + token)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .transform(this::withRetry))
+                .block(CALL_TIMEOUT);
+
+        if (botUser == null || botUser.get("id") == null) {
+            return List.of();
+        }
+        String botUserId = String.valueOf(botUser.get("id"));
+
+        // Ambil role yang dimiliki bot di guild ini
+        Map<String, Object> botMember = discordRateLimiter.acquireGlobalBotSlot().then(webClient.get()
+                .uri("/guilds/{guildId}/members/{userId}", guildId, botUserId)
+                .header("Authorization", "Bot " + token)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .transform(this::withRetry))
+                .block(CALL_TIMEOUT);
+
+        java.util.Set<String> botRoleIds = new java.util.HashSet<>();
+        if (botMember != null && botMember.get("roles") instanceof List<?> rolesObj) {
+            for (Object r : rolesObj) {
+                if (r != null) botRoleIds.add(String.valueOf(r));
+            }
+        }
+
+        // Hitung base permissions dari @everyone + semua role milik bot
+        long basePerms = 0L;
+        if (guild.get("roles") instanceof List<?> rawRoles) {
+            for (Object roleObj : rawRoles) {
+                if (!(roleObj instanceof Map<?, ?> role)) continue;
+                String roleId = role.get("id") != null ? String.valueOf(role.get("id")) : "";
+                if (guildId.equals(roleId) || botRoleIds.contains(roleId)) {
+                    Object pObj = role.get("permissions");
+                    if (pObj != null) {
+                        try {
+                            basePerms |= Long.parseUnsignedLong(String.valueOf(pObj));
+                        } catch (NumberFormatException ignored) {}
+                    }
+                }
+            }
+        }
+        boolean isAdmin = (basePerms & PERM_ADMINISTRATOR) == PERM_ADMINISTRATOR;
+
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Object chObj : rawChannels) {
+            if (!(chObj instanceof Map<?, ?> ch)) continue;
+            int type = ch.get("type") instanceof Number n ? n.intValue() : -1;
+            if (!allowedTypes.contains(type)) continue;
+
+            boolean allowed = isAdmin;
+            if (!allowed) {
+                long perms = basePerms;
+                long roleAllow = 0L;
+                long roleDeny = 0L;
+                long memberAllow = 0L;
+                long memberDeny = 0L;
+                long everyoneAllow = 0L;
+                long everyoneDeny = 0L;
+                boolean hasMemberOverwrite = false;
+                boolean hasEveryoneOverwrite = false;
+
+                if (ch.get("permission_overwrites") instanceof List<?> overwrites) {
+                    for (Object owObj : overwrites) {
+                        if (!(owObj instanceof Map<?, ?> ow)) continue;
+                        String owId = ow.get("id") != null ? String.valueOf(ow.get("id")) : "";
+                        long allow = parsePerm(ow.get("allow"));
+                        long deny = parsePerm(ow.get("deny"));
+
+                        if (guildId.equals(owId)) {
+                            everyoneAllow = allow;
+                            everyoneDeny = deny;
+                            hasEveryoneOverwrite = true;
+                        } else if (botUserId.equals(owId)) {
+                            memberAllow = allow;
+                            memberDeny = deny;
+                            hasMemberOverwrite = true;
+                        } else if (botRoleIds.contains(owId)) {
+                            roleAllow |= allow;
+                            roleDeny |= deny;
+                        }
+                    }
+                }
+
+                if (hasEveryoneOverwrite) {
+                    perms &= ~everyoneDeny;
+                    perms |= everyoneAllow;
+                }
+                perms &= ~roleDeny;
+                perms |= roleAllow;
+                if (hasMemberOverwrite) {
+                    perms &= ~memberDeny;
+                    perms |= memberAllow;
+                }
+
+                allowed = (perms & requiredPerms) == requiredPerms;
+            }
+
+            if (allowed) {
+                Map<String, Object> item = new java.util.LinkedHashMap<>();
+                item.put("id", String.valueOf(ch.get("id")));
+                item.put("name", ch.get("name") != null ? String.valueOf(ch.get("name")) : "channel");
+                item.put("type", type);
+                item.put("position", ch.get("position") instanceof Number n ? n.intValue() : 0);
+                result.add(item);
+            }
+        }
+
+        result.sort(java.util.Comparator.comparingInt(m -> (int) m.get("position")));
+        return result;
+    }
+
+    private long parsePerm(Object val) {
+        if (val == null) return 0L;
+        try {
+            return Long.parseUnsignedLong(String.valueOf(val));
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
 }

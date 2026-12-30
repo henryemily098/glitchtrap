@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { BsTerminal, BsDiscord, BsTwitter, BsCpu } from "react-icons/bs";
 
 const content = {
@@ -26,12 +28,24 @@ interface FooterProps {
 
 export default function Footer({ currentLang }: FooterProps) {
     const t = content[currentLang];
+    const router = useRouter();
+    const pathname = usePathname();
+    const isAtHome = pathname === "/";
 
-    const linksModules = [
+    const handleSectionClick = (sectionId: string) => {
+        if (isAtHome) {
+            const element = document.getElementById(sectionId);
+            if (element) element.scrollIntoView({ behavior: "smooth" });
+        } else {
+            router.push("/");
+        }
+    };
+
+    const linksModules: { name: string; href?: string; sectionId?: string }[] = [
         { name: "Core Config", href: "/dashboard" },
-        { name: "Strict Moderation", href: "#features" },
-        { name: "Immersive Music", href: "#features" },
-        { name: "Leveling Core", href: "#features" },
+        { name: "Strict Moderation", sectionId: "features" },
+        { name: "Immersive Music", sectionId: "features" },
+        { name: "Leveling Core", sectionId: "features" },
     ];
 
     const linksResources = [
@@ -74,9 +88,19 @@ export default function Footer({ currentLang }: FooterProps) {
                         <ul className="space-y-2.5">
                             {linksModules.map((link, idx) => (
                                 <li key={idx}>
-                                    <Link href={link.href} className="text-gray-400 hover:text-purple-400 transition-colors duration-200">
-                                        {link.name}
-                                    </Link>
+                                    {link.sectionId ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSectionClick(link.sectionId!)}
+                                            className="text-gray-400 hover:text-purple-400 transition-colors duration-200 cursor-pointer"
+                                        >
+                                            {link.name}
+                                        </button>
+                                    ) : (
+                                        <Link href={link.href!} className="text-gray-400 hover:text-purple-400 transition-colors duration-200">
+                                            {link.name}
+                                        </Link>
+                                    )}
                                 </li>
                             ))}
                         </ul>

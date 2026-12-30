@@ -9,7 +9,8 @@ import {
     BsBroadcast,
     BsPersonWorkspace,
     BsRepeat,
-    BsRepeat1
+    BsRepeat1,
+    BsSliders
 } from "react-icons/bs";
 import { MusicStatus } from "./Component";
 
@@ -24,6 +25,19 @@ type LoopMode = "off" | "queue" | "track";
 
 const LOOP_ORDER: LoopMode[] = ["off", "queue", "track"];
 
+const AUDIO_FILTER_OPTIONS = [
+    { value: "normal", en: "Normal (Flat)", id: "Normal (Standar)" },
+    { value: "bassboost", en: "Bass Boost", id: "Bass Boost" },
+    { value: "nightcore", en: "Nightcore", id: "Nightcore" },
+    { value: "vaporwave", en: "Vaporwave", id: "Vaporwave" },
+    { value: "8d", en: "8D Audio", id: "Audio 8D" },
+    { value: "karaoke", en: "Karaoke", id: "Karaoke" },
+    { value: "pop", en: "Pop", id: "Pop" },
+    { value: "rock", en: "Rock", id: "Rock" },
+    { value: "electronic", en: "Electronic", id: "Electronic" },
+    { value: "soft", en: "Soft", id: "Soft" }
+];
+
 const content = {
     en: {
         nowPlaying: "NOW PLAYING",
@@ -34,6 +48,7 @@ const content = {
         noChannel: "DISCONNECTED",
         live: "STREAM_ACTIVE",
         offline: "STREAM_OFFLINE",
+        filterLabel: "AUDIO EQ / EFFECT",
         loop: {
             off: "Loop: Off",
             queue: "Loop: Queue",
@@ -49,6 +64,7 @@ const content = {
         noChannel: "TERPUTUS",
         live: "STREAM_ACTIVE",
         offline: "STREAM_TERPUTUS",
+        filterLabel: "EFEK / EQ AUDIO",
         loop: {
             off: "Loop: Mati",
             queue: "Loop: Antrean",
@@ -69,13 +85,6 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
     const t = content[lang];
     const track = status.currentTrack;
 
-    /**
-     * Backend TIDAK broadcast posisi setiap detik (lihat catatan throttle di
-     * bot.js) supaya tidak membanjiri Redis/WebSocket saat banyak guild aktif
-     * bersamaan. Progress bar tetap terlihat mulus dengan interpolasi lokal:
-     * mulai dari posisi & timestamp terakhir yang diterima, lalu jalan sendiri
-     * pakai jam browser sampai update berikutnya datang dan "mengoreksi" drift.
-     */
     const [displayPosition, setDisplayPosition] = useState(track?.position || 0);
 
     useEffect(() => {
@@ -96,23 +105,29 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
 
     const progressPercentage = track && track.duration ? (displayPosition / track.duration) * 100 : 0;
 
-    // Volume lokal untuk drag yang mulus - disinkronkan ulang tiap ada update
-    // dari server, tapi TIDAK memicu request baru tiap kali server broadcast.
     const [displayVolume, setDisplayVolume] = useState(status.volume);
     useEffect(() => setDisplayVolume(status.volume), [status.volume]);
 
-    // Mode loop lokal supaya responsif saat diklik, tetap disinkronkan dari
-    // broadcast WebSocket bot (termasuk ketika berubah lewat command /loop).
     const [displayLoopMode, setDisplayLoopMode] = useState<LoopMode>(status.loopMode ?? "off");
     useEffect(() => {
         setDisplayLoopMode(status.loopMode ?? "off");
     }, [status.loopMode]);
+
+    const [displayFilter, setDisplayFilter] = useState<string>(status.filter ?? "normal");
+    useEffect(() => {
+        setDisplayFilter(status.filter ?? "normal");
+    }, [status.filter]);
 
     const handleCycleLoop = () => {
         const currentIndex = LOOP_ORDER.indexOf(displayLoopMode);
         const nextMode = LOOP_ORDER[(currentIndex + 1) % LOOP_ORDER.length];
         setDisplayLoopMode(nextMode);
         onAction("LOOP", { mode: nextMode });
+    };
+
+    const handleFilterChange = (nextFilter: string) => {
+        setDisplayFilter(nextFilter);
+        onAction("SET_FILTER", { filter: nextFilter });
     };
 
     const loopButtonStyle =
@@ -125,7 +140,7 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
     return (
         <div className="p-4 md:p-6 bg-neutral-900/30 border border-neutral-900 rounded-xl space-y-5 md:space-y-6">
             
-            {/* LIVE BANNER STATUS - Dibuat flex & grid adaptif */}
+            {/* LIVE BANNER STATUS */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 pb-4 border-b border-neutral-900/60">
                 <div className="flex items-center gap-3 p-3 bg-neutral-950/60 border border-neutral-900 rounded-lg min-w-0">
                     <div className="p-2 bg-red-950/40 border border-red-900/40 text-red-400 rounded-md shrink-0">
@@ -152,7 +167,7 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
                 </div>
             </div>
 
-            {/* ARTWORK DAN PROGRES BAR REAL-TIME - Mengamankan teks panjang dengan truncation */}
+            {/* ARTWORK DAN PROGRES BAR REAL-TIME */}
             {track ? (
                 <>
                     <div className="flex flex-col sm:flex-row gap-4 md:gap-5 items-center text-center sm:text-left min-w-0 w-full">
@@ -191,7 +206,7 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
                 <div className="py-10 text-center text-gray-600 italic font-sans text-[11px]">{t.stopped}</div>
             )}
 
-            {/* INTERFACE KONTROL - Didesain agar fleksibel di layar sempit */}
+            {/* INTERFACE KONTROL */}
             <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 
                 {/* Bagian Volume Slider */}
@@ -238,14 +253,37 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
                     </button>
                 </div>
 
-                {/* Status Indikator Koneksi (Desktop & Tablet) */}
-                {/* Mobile: Pindah ke posisi rapi tanpa merusak tata baris */}
+                {/* Status Indikator Koneksi */}
                 <div className="w-auto sm:w-28 text-right block sm:block">
                     <span className={`inline-flex items-center gap-1.5 text-[9px] px-2 py-0.5 border rounded ${isConnected ? "text-emerald-400 bg-emerald-950/30 border-emerald-900/30" : "text-gray-500 bg-neutral-950 border-neutral-800"}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? "bg-emerald-500 animate-pulse" : "bg-gray-600"}`} />
                         {isConnected ? t.live : t.offline}
                     </span>
                 </div>
+            </div>
+
+            {/* BARIS FILTER / EQ AUDIO */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-neutral-900/60">
+                <label
+                    htmlFor="music-audio-filter"
+                    className="inline-flex items-center gap-2 text-[10px] text-gray-400 font-mono tracking-wider uppercase"
+                >
+                    <BsSliders className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                    {t.filterLabel}
+                </label>
+                <select
+                    id="music-audio-filter"
+                    value={displayFilter}
+                    disabled={!track}
+                    onChange={(e) => handleFilterChange(e.target.value)}
+                    className="w-full sm:w-52 px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 focus:border-red-500/60 focus:outline-none text-xs text-gray-200 font-sans disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                    {AUDIO_FILTER_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value} className="bg-[#0f0c14] text-gray-200">
+                            {opt[lang]}
+                        </option>
+                    ))}
+                </select>
             </div>
         </div>
     );

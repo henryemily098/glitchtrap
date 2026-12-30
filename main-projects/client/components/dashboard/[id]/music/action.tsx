@@ -13,3 +13,15 @@ export async function searchMusic(guildId: string, query: string) {
     if (!token) throw new Error("Sesi tidak ditemukan, silakan login ulang.");
     return api.searchMusic(token, guildId, query);
 }
+
+export async function fetchPlayableVoiceChannels(guildId: string) {
+    const token = await getSessionToken();
+    if (!token) throw new Error("Sesi tidak ditemukan, silakan login ulang.");
+    return api.getPlayableVoiceChannels(token, guildId);
+}
+
+export async function fetchPlayableTextChannels(guildId: string) {
+    const token = await getSessionToken();
+    if (!token) throw new Error("Sesi tidak ditemukan, silakan login ulang.");
+    return api.getPlayableTextChannels(token, guildId);
+}

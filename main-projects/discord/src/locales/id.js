@@ -212,5 +212,8 @@ module.exports = {
     "leveling.rewards.roleTooHigh": "Kamu hanya bisa memasang role reward yang berada di bawah role tertinggimu.",
     "leveling.rewards.roleTooHighBot": "Role itu di atas role tertinggiku, jadi aku tidak bisa membagikannya.",
     "music.fallback.used": "⚠️ YouTube gagal memutar **{title}**. Diganti versi SoundCloud: **{replacement}**",
-    "music.fallback.failed": "⚠️ Gagal memutar **{title}**."
+    "music.fallback.failed": "⚠️ Gagal memutar **{title}**.",
+    "music.filter.invalidPreset": "Preset filter audio tidak valid.",
+    "music.filter.set": "🎚️ Filter audio diubah ke **{preset}**.",
+    "music.filter.reset": "🎚️ Filter audio dikembalikan ke **Normal**."
 };

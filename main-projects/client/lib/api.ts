@@ -145,6 +145,8 @@ export const api = {
   deleteAnnouncement: (token: string, guildId: string, announcementId: number) =>
     apiFetch<void>(`/announcement/${guildId}/${announcementId}`, { method: "DELETE", token }),
   searchMusic: (token: string, guildId: string, query: string) => apiFetch<any[]>(`/music/${guildId}/search?q=${encodeURIComponent(query)}`, { token }),
+  getPlayableVoiceChannels: (token: string, guildId: string) => apiFetch<any[]>(`/music/${guildId}/voice-channels`, { token }),
+  getPlayableTextChannels: (token: string, guildId: string) => apiFetch<any[]>(`/music/${guildId}/text-channels`, { token }),
   sendMusicAction: (token: string, guildId: string, action: string, payload?: unknown) => apiFetch<void>(`/music/${guildId}/action`, { method: "POST", token, body: { action, payload } }),
   getAuthorizeUrl: () => apiFetch<string>("/auth", { responseType: "text" }),
   getInviteUrl: (guildId?: string) => apiFetch<string>(guildId ? `/auth/invite/${guildId}` : "/auth/invite", { responseType: "text" }),
@@ -210,6 +212,27 @@ export const api = {
   },
   unbanModerationMember: (token: string, guildId: string, userId: string) =>
     apiFetch<void>(`/moderation/${guildId}/bans/${userId}`, { method: "DELETE", token }),
+
+  // --- AI Moderation (Gemini API + early warning alerts) ---
+  getAiModerationConfig: (token: string, guildId: string) =>
+    apiFetch<any>(`/moderation/${guildId}/ai`, { token }),
+  saveAiModerationConfig: (token: string, guildId: string, body: unknown) =>
+    apiFetch<any>(`/moderation/${guildId}/ai`, { method: "PUT", token, body }),
+  getAiModerationAlerts: (token: string, guildId: string, params?: { status?: string; page?: number; size?: number }) => {
+    const query = new URLSearchParams();
+    query.set("page", String(params?.page ?? 0));
+    query.set("size", String(params?.size ?? 10));
+    if (params?.status) query.set("status", params.status);
+    return apiFetch<{
+      items: any[];
+      page: number;
+      size: number;
+      totalItems: number;
+      totalPages: number;
+    }>(`/moderation/${guildId}/ai/alerts?${query.toString()}`, { token });
+  },
+  updateAiModerationAlertStatus: (token: string, guildId: string, alertId: number, body: { status: string; actorName?: string; note?: string }) =>
+    apiFetch<any>(`/moderation/${guildId}/ai/alerts/${alertId}/status`, { method: "POST", token, body }),
 
   // --- Admin subscriptions management (owner/admin only) ---
   getAdminSubscriptions: (token: string, params?: { status?: string; targetType?: string; search?: string }) => {

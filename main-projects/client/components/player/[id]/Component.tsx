@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
     BsBroadcast,
+    BsChevronLeft,
+    BsChevronRight,
     BsExclamationTriangle,
     BsMusicNoteBeamed,
     BsMusicNoteList,
@@ -86,7 +88,10 @@ const content = {
         },
         notFoundTitle: "Server not found",
         notFoundDesc: "This server doesn't exist, or the Glitchtrap bot hasn't joined it yet.",
-        poweredBy: "Powered by Glitchtrap"
+        poweredBy: "Powered by Glitchtrap",
+        prev: "Prev",
+        next: "Next",
+        pageOf: "Page {page} of {total}"
     },
     id: {
         eyebrow: "STREAM_AUDIO_PUBLIK",
@@ -113,7 +118,10 @@ const content = {
         },
         notFoundTitle: "Server tidak ditemukan",
         notFoundDesc: "Server ini tidak ada, atau bot Glitchtrap belum bergabung ke dalamnya.",
-        poweredBy: "Didukung oleh Glitchtrap"
+        poweredBy: "Didukung oleh Glitchtrap",
+        prev: "Sebelumnya",
+        next: "Berikutnya",
+        pageOf: "Halaman {page} dari {total}"
     }
 };
 
@@ -175,6 +183,15 @@ export default function Component({ user, serverId, initialLang, initialData, er
     const track = player?.currentTrack ?? null;
     const loopMode: LoopMode = player?.loopMode ?? "off";
     const queue = player?.queue ?? [];
+
+    const QUEUE_PAGE_SIZE = 10;
+    const [queuePage, setQueuePage] = useState(0);
+    const totalQueuePages = Math.max(1, Math.ceil(queue.length / QUEUE_PAGE_SIZE));
+    useEffect(() => {
+        if (queuePage > totalQueuePages - 1) setQueuePage(totalQueuePages - 1);
+    }, [queuePage, totalQueuePages]);
+    const queueStart = queuePage * QUEUE_PAGE_SIZE;
+    const pageTracks = queue.slice(queueStart, queueStart + QUEUE_PAGE_SIZE);
 
     // Interpolasi progress bar lokal agar bergerak mulus di antara interval polling
     const [displayPosition, setDisplayPosition] = useState(track?.position || 0);
@@ -434,44 +451,73 @@ export default function Component({ user, serverId, initialLang, initialData, er
                             {t.emptyQueue}
                         </div>
                     ) : (
-                        <ul className="divide-y divide-neutral-900/60">
-                            {queue.map((item, idx) => (
-                                <li
-                                    key={`${item.id || item.title}-${idx}`}
-                                    className="py-3 flex items-center gap-3 min-w-0 hover:bg-neutral-950/40 px-2 -mx-2 rounded-lg transition-colors"
-                                >
-                                    <span className="text-[10px] text-gray-600 w-6 text-center shrink-0 font-mono">
-                                        {String(idx + 1).padStart(2, "0")}
+                        <>
+                            <ul className="divide-y divide-neutral-900/60">
+                                {pageTracks.map((item, idx) => {
+                                    const globalIdx = queueStart + idx;
+                                    return (
+                                        <li
+                                            key={`${item.id || item.title}-${globalIdx}`}
+                                            className="py-3 flex items-center gap-3 min-w-0 hover:bg-neutral-950/40 px-2 -mx-2 rounded-lg transition-colors"
+                                        >
+                                            <span className="text-[10px] text-gray-600 w-6 text-center shrink-0 font-mono">
+                                                {String(globalIdx + 1).padStart(2, "0")}
+                                            </span>
+
+                                            {item.thumbnail ? (
+                                                <img
+                                                    src={item.thumbnail}
+                                                    alt=""
+                                                    className="w-10 h-10 rounded-md object-cover border border-neutral-800 shrink-0"
+                                                />
+                                            ) : (
+                                                <div className="w-10 h-10 rounded-md bg-neutral-950 border border-neutral-800 flex items-center justify-center text-gray-600 shrink-0">
+                                                    <BsMusicNoteBeamed className="w-4 h-4" />
+                                                </div>
+                                            )}
+
+                                            <div className="min-w-0 flex-1 font-sans">
+                                                <p className="text-xs font-medium text-gray-200 truncate" title={item.title}>
+                                                    {item.title}
+                                                </p>
+                                                <p className="text-[10px] text-gray-500 truncate">
+                                                    {item.artist || "Unknown Artist"}
+                                                    {item.requestedBy ? ` • ${item.requestedBy}` : ""}
+                                                </p>
+                                            </div>
+
+                                            <span className="text-[10px] text-gray-500 font-mono shrink-0">
+                                                {formatTime(item.duration)}
+                                            </span>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+
+                            {totalQueuePages > 1 && (
+                                <div className="flex items-center justify-between pt-3 border-t border-neutral-900/70 text-xs font-sans">
+                                    <button
+                                        type="button"
+                                        onClick={() => setQueuePage((p) => Math.max(p - 1, 0))}
+                                        disabled={queuePage <= 0}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-800 rounded-lg text-gray-300 hover:border-purple-500/40 hover:text-purple-300 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                                    >
+                                        <BsChevronLeft className="w-3 h-3" /> {t.prev}
+                                    </button>
+                                    <span className="text-[11px] text-gray-500">
+                                        {t.pageOf.replace("{page}", String(queuePage + 1)).replace("{total}", String(totalQueuePages))}
                                     </span>
-
-                                    {item.thumbnail ? (
-                                        <img
-                                            src={item.thumbnail}
-                                            alt=""
-                                            className="w-10 h-10 rounded-md object-cover border border-neutral-800 shrink-0"
-                                        />
-                                    ) : (
-                                        <div className="w-10 h-10 rounded-md bg-neutral-950 border border-neutral-800 flex items-center justify-center text-gray-600 shrink-0">
-                                            <BsMusicNoteBeamed className="w-4 h-4" />
-                                        </div>
-                                    )}
-
-                                    <div className="min-w-0 flex-1 font-sans">
-                                        <p className="text-xs font-medium text-gray-200 truncate" title={item.title}>
-                                            {item.title}
-                                        </p>
-                                        <p className="text-[10px] text-gray-500 truncate">
-                                            {item.artist || "Unknown Artist"}
-                                            {item.requestedBy ? ` • ${item.requestedBy}` : ""}
-                                        </p>
-                                    </div>
-
-                                    <span className="text-[10px] text-gray-500 font-mono shrink-0">
-                                        {formatTime(item.duration)}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
+                                    <button
+                                        type="button"
+                                        onClick={() => setQueuePage((p) => Math.min(p + 1, totalQueuePages - 1))}
+                                        disabled={queuePage >= totalQueuePages - 1}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-800 rounded-lg text-gray-300 hover:border-purple-500/40 hover:text-purple-300 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                                    >
+                                        {t.next} <BsChevronRight className="w-3 h-3" />
+                                    </button>
+                                </div>
+                            )}
+                        </>
                     )}
                 </section>
 

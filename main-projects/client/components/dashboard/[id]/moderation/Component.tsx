@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { BsShieldShaded, BsHash, BsSliders, BsPeople } from "react-icons/bs";
+import { BsShieldShaded, BsHash, BsSliders, BsPeople, BsCpu } from "react-icons/bs";
 import Navbar from "@/components/Navbar";
 import Sidebar from "@/components/dashboard/[id]/Sidebar";
 import Configuration from "@/components/dashboard/[id]/moderation/Configuration";
 import Badwords from "@/components/dashboard/[id]/moderation/Badwords";
 import WarningsAndBans from "@/components/dashboard/[id]/moderation/WarningsAndBans";
+import AiModeration from "@/components/dashboard/[id]/moderation/AiModeration";
 
 interface PunishmentRule {
     id: string;
@@ -21,8 +22,8 @@ interface Settings {
     anti_spam: boolean;
     max_caps_percentage: number;
     log_channel_id: string;
-    protected_channels: string[]; // <-- Vektor Proteksi Baru
-    protected_roles: string[];    // <-- Vektor Proteksi Baru
+    protected_channels: string[];
+    protected_roles: string[];
 }
 
 interface Config {
@@ -40,7 +41,7 @@ interface ModerationConfig {
     guild: {
         info: any;
         channels: any[];
-        roles: DiscordRole[]; // <-- Menyimpan array peran server
+        roles: DiscordRole[];
     };
     config: Config;
     punishments: PunishmentRule[];
@@ -58,22 +59,24 @@ const content = {
     en: {
         nodeTitle: "MODERATION_CONTROL_NODE",
         mainTitle: "Moderation Settings",
-        subTitle: "Configure the defense matrix, auto-moderation protocols, or manage warnings and bans for this server.",
+        subTitle: "Configure the defense matrix, auto-moderation protocols, AI early-warning detection, or manage warnings and bans for this server.",
         tabConfig: "Configuration",
+        tabAi: "AI Moderation",
         tabRecords: "Warnings & Bans"
     },
     id: {
         nodeTitle: "SIMPUL_KONTROL_MODERASI",
         mainTitle: "Pengaturan Moderasi",
-        subTitle: "Konfigurasikan matriks pertahanan, protokol moderasi otomatis, atau kelola daftar warning dan ban server ini.",
+        subTitle: "Konfigurasikan matriks pertahanan, moderasi otomatis, peringatan dini AI, atau kelola daftar warning dan ban server ini.",
         tabConfig: "Konfigurasi",
+        tabAi: "AI Moderation",
         tabRecords: "Warning & Ban"
     }
 };
 
 export default function Component({ user, serverId, initialData, initialLang }: ModerationClientProps) {
     const [lang, setLang] = useState<"en" | "id">(initialLang);
-    const [activeView, setActiveView] = useState<"config" | "records">("config");
+    const [activeView, setActiveView] = useState<"config" | "ai" | "records">("config");
     const t = content[lang];
 
     const configSectionRef = useRef<HTMLDivElement>(null);
@@ -113,7 +116,7 @@ export default function Component({ user, serverId, initialData, initialLang }: 
                                 <p className="text-[11px] text-gray-400 font-sans">{t.subTitle}</p>
                             </div>
 
-                            {/* VIEW SWITCHER: TANPA KELUAR DARI LAYOUT DASHBOARD */}
+                            {/* VIEW SWITCHER */}
                             <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 pb-4">
                                 <button
                                     type="button"
@@ -128,6 +131,17 @@ export default function Component({ user, serverId, initialData, initialLang }: 
                                 </button>
                                 <button
                                     type="button"
+                                    onClick={() => setActiveView("ai")}
+                                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-bold uppercase transition-all cursor-pointer border ${
+                                        activeView === "ai"
+                                            ? "bg-red-600/15 border-red-500/40 text-red-300"
+                                            : "bg-neutral-900 border-neutral-800 text-gray-400 hover:text-white"
+                                    }`}
+                                >
+                                    <BsCpu /> {t.tabAi}
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={() => setActiveView("records")}
                                     className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-bold uppercase transition-all cursor-pointer border ${
                                         activeView === "records"
@@ -139,7 +153,6 @@ export default function Component({ user, serverId, initialData, initialLang }: 
                                 </button>
                             </div>
 
-                            {/* UX PINTASAN ANCHOR NAV (HANYA SAAT DI TAB KONFIGURASI) */}
                             {activeView === "config" && (
                                 <div className="flex flex-wrap gap-3 pt-1">
                                     <button 
@@ -162,16 +175,21 @@ export default function Component({ user, serverId, initialData, initialLang }: 
 
                         {activeView === "config" ? (
                             <>
-                                {/* CONFIGURATION CONTAINER */}
                                 <div ref={configSectionRef} className="scroll-mt-24 space-y-6">
                                     <Configuration serverId={serverId} initialData={initialData} initialLang={lang} />
                                 </div>
-
-                                {/* BADWORD SETTINGS CONTAINER */}
                                 <div ref={badwordSectionRef} className="scroll-mt-24">
                                     <Badwords serverId={serverId} initialBadwords={initialData.badwords} lang={lang} />
                                 </div>
                             </>
+                        ) : activeView === "ai" ? (
+                            <AiModeration
+                                serverId={serverId}
+                                channels={initialData.guild.channels || []}
+                                roles={initialData.guild.roles || []}
+                                lang={lang}
+                                actorName={user?.username}
+                            />
                         ) : (
                             <WarningsAndBans serverId={serverId} lang={lang} />
                         )}

@@ -26,6 +26,7 @@ const { handleStarboardReaction } = require("./utils/starboardHandler");
 const { handleMemberAdd, handleMemberRemove } = require("./utils/welcomeHandler");
 const { isFeatureEnabled, getPrefix } = require("./utils/guildConfig");
 const { runAutoMod } = require("./utils/automod");
+const { handleAiModerationMessage, handleAiModerationInteraction } = require("./utils/aiModeration");
 const { startTempBanScheduler } = require("./utils/tempBans");
 const { handleVoiceStateUpdate, clearIdleTimer } = require("./utils/voiceIdle");
 const { handleTrackError } = require("./utils/playbackFallback");
@@ -288,6 +289,7 @@ async function handleMessage(message) {
 
 client.on(Events.MessageCreate, (message) => {
     handleMessage(message).catch((error) => console.log("[COMMAND] Unhandled error:", error));
+    handleAiModerationMessage(client, message).catch((error) => console.log("[AI_MOD] Unhandled error:", error));
 });
 // Tanpa ini, filter bisa dilewati dengan mengedit pesan yang sudah terkirim.
 client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
@@ -325,6 +327,10 @@ client.on(Events.GuildMemberRemove, (member) => {
 });
 
 client.on(Events.InteractionCreate, (interaction) => {
+    if (interaction.isButton() && interaction.customId?.startsWith("ai_mod:")) {
+        handleAiModerationInteraction(interaction).catch((error) => console.log("[AI_MOD] Button error:", error));
+        return;
+    }
     // Autocomplete request (misal user lagi ngetik di option "nama" pada
     // /minigame-play) - beda event dari isCommand(), harus ditangani
     // terpisah dan HARUS dijawab pakai respond(), bukan reply()/editReply().

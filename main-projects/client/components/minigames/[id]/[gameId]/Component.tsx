@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BsTerminal, BsFullscreen, BsArrowLeft, BsGlobe2 } from "react-icons/bs";
+import { BsTerminal, BsFullscreen, BsArrowLeft, BsGlobe2, BsShieldLock } from "react-icons/bs";
 import CircusBabyMinigames from "@/components/minigames/[id]/[gameId]/CircusBabyMinigames/Minigames";
 
 interface ComponentProps {
     guildId: string;
     gameId: string;
     initialLang: "en" | "id";
+    blockedReason?: "module_disabled" | "game_disabled" | null;
 }
 
 const LANGUAGES = {
@@ -21,7 +23,13 @@ const LANGUAGES = {
         booting: "INITIALIZING_CIRCUS_BABY_MATRIX...",
         syncText: "Asset loader",
         gameover: "SIMULATION TERMINATED",
-        retryButton: "RETRY SIMULATION"
+        retryButton: "RETRY SIMULATION",
+        blockedEyebrow: "ACCESS_DENIED",
+        blockedModuleTitle: "Minigames Disabled",
+        blockedModuleDesc: "The Minigames module is currently disabled in this server's Core Settings. Ask a server administrator to enable it to play.",
+        blockedGameTitle: "Game Unavailable",
+        blockedGameDesc: "This minigame has been disabled by the server administrators.",
+        backHome: "Back to Home"
     },
     id: {
         title: "MINIGAME CIRCUS BABY",
@@ -33,11 +41,17 @@ const LANGUAGES = {
         booting: "MENGINISIALISASI_MATRIKS_CIRCUS_BABY...",
         syncText: "Pemuat aset",
         gameover: "SIMULASI BERHENTI",
-        retryButton: "COBA LAGI"
+        retryButton: "COBA LAGI",
+        blockedEyebrow: "AKSES_DITOLAK",
+        blockedModuleTitle: "Minigames Dinonaktifkan",
+        blockedModuleDesc: "Modul Minigames saat ini dinonaktifkan di Core Settings server ini. Hubungi admin server untuk mengaktifkannya agar bisa bermain.",
+        blockedGameTitle: "Minigame Tidak Tersedia",
+        blockedGameDesc: "Minigame ini telah dinonaktifkan oleh admin server.",
+        backHome: "Kembali ke Beranda"
     }
 };
 
-export default function Component({ guildId, gameId, initialLang }: ComponentProps) {
+export default function Component({ guildId, gameId, initialLang, blockedReason = null }: ComponentProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [gameState, setGameState] = useState<"BOOTING" | "READY" | "PLAYING" | "GAMEOVER">("BOOTING");
     const [loadingProgress, setLoadingProgress] = useState(0);
@@ -46,6 +60,7 @@ export default function Component({ guildId, gameId, initialLang }: ComponentPro
     const t = LANGUAGES[lang];
 
     useEffect(() => {
+        if (blockedReason) return;
         const interval = setInterval(() => {
             setLoadingProgress((prev) => {
                 if (prev >= 100) {
@@ -57,7 +72,7 @@ export default function Component({ guildId, gameId, initialLang }: ComponentPro
             });
         }, 120);
         return () => clearInterval(interval);
-    }, []);
+    }, [blockedReason]);
 
     // Fitur Darurat Escape untuk Keluar dari Mode Simulasi Fullscreen
     useEffect(() => {
@@ -81,6 +96,45 @@ export default function Component({ guildId, gameId, initialLang }: ComponentPro
             return l;
         });
     };
+
+    if (blockedReason) {
+        const isModuleBlocked = blockedReason === "module_disabled";
+        return (
+            <div className="min-h-screen bg-[#0c0a0f] text-gray-100 flex items-center justify-center p-6 font-mono">
+                <div className="w-full max-w-md bg-[#09070c] border border-red-900/50 rounded-2xl p-8 text-center space-y-5 shadow-[0_0_50px_rgba(239,68,68,0.12)]">
+                    <div className="mx-auto w-14 h-14 rounded-2xl bg-red-950/40 border border-red-500/40 flex items-center justify-center text-red-400">
+                        <BsShieldLock className="w-7 h-7" />
+                    </div>
+                    <div className="space-y-2">
+                        <div className="inline-block px-2.5 py-0.5 text-[10px] tracking-widest text-red-400 bg-red-950/40 border border-red-900/40 rounded-full">
+                            {t.blockedEyebrow}
+                        </div>
+                        <h1 className="text-xl font-bold text-white tracking-tight">
+                            {isModuleBlocked ? t.blockedModuleTitle : t.blockedGameTitle}
+                        </h1>
+                        <p className="text-xs text-gray-400 font-sans leading-relaxed">
+                            {isModuleBlocked ? t.blockedModuleDesc : t.blockedGameDesc}
+                        </p>
+                    </div>
+                    <div className="flex items-center justify-center gap-3 pt-2">
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-colors"
+                        >
+                            <BsArrowLeft className="w-3.5 h-3.5" /> {t.backHome}
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={toggleLanguage}
+                            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-neutral-900 border border-neutral-800 hover:border-neutral-600 text-gray-300 text-xs transition-colors cursor-pointer"
+                        >
+                            <BsGlobe2 className="w-3.5 h-3.5" /> {lang.toUpperCase()}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     // Jika masuk ke simulasi, sembunyikan semua UI kabinet luar untuk pengalaman Fullscreen murni
     if (gameState === "PLAYING") {

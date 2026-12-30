@@ -49,6 +49,7 @@ function buildStatePayload(client, player) {
             voiceChannel: null,
             volume: 100,
             loopMode: "off",
+            filter: "normal",
             queue: [],
             updatedAt: Date.now()
         };
@@ -59,6 +60,7 @@ function buildStatePayload(client, player) {
 
     const dj = client.djGuilds?.get(player.guildId) ?? null;
     const voiceChannel = client.channels.cache.get(player.voiceChannelId);
+    const activeFilter = typeof player.get === "function" ? player.get("audioFilter") : null;
 
     return {
         isPlaying: player.playing && !player.paused,
@@ -67,6 +69,7 @@ function buildStatePayload(client, player) {
         voiceChannel: voiceChannel ? voiceChannel.name : null,
         volume: player.volume ?? 100,
         loopMode: ["off", "track", "queue"].includes(player.repeatMode) ? player.repeatMode : "off",
+        filter: activeFilter || "normal",
         queue: (player.queue?.tracks ?? []).map(serializeTrack),
         updatedAt: Date.now()
     };

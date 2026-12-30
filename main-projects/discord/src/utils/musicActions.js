@@ -1,9 +1,122 @@
+const { PermissionFlagsBits } = require("discord.js");
 const { broadcastState } = require("./musicState");
 const { isModerator } = require("./moderationHelper");
 const { searchTracks } = require("./musicSearch");
+const { listListeners } = require("./voiceUtils");
 
 const MAX_VOLUME = 100;
 const MIN_VOLUME = 0;
+
+const AUDIO_FILTERS = [
+    "normal",
+    "bassboost",
+    "nightcore",
+    "vaporwave",
+    "8d",
+    "karaoke",
+    "pop",
+    "rock",
+    "electronic",
+    "soft"
+];
+
+const EQ_PRESETS = {
+    bassboost: [
+        { band: 0, gain: 0.35 },
+        { band: 1, gain: 0.3 },
+        { band: 2, gain: 0.2 },
+        { band: 3, gain: 0.1 },
+        { band: 4, gain: 0.05 },
+        { band: 5, gain: -0.05 }
+    ],
+    pop: [
+        { band: 0, gain: -0.02 },
+        { band: 1, gain: 0.1 },
+        { band: 2, gain: 0.2 },
+        { band: 3, gain: 0.22 },
+        { band: 4, gain: 0.1 },
+        { band: 5, gain: -0.05 },
+        { band: 6, gain: -0.05 },
+        { band: 7, gain: 0.12 },
+        { band: 8, gain: 0.18 },
+        { band: 9, gain: 0.2 }
+    ],
+    rock: [
+        { band: 0, gain: 0.25 },
+        { band: 1, gain: 0.18 },
+        { band: 2, gain: 0.1 },
+        { band: 3, gain: -0.05 },
+        { band: 4, gain: -0.1 },
+        { band: 5, gain: 0.05 },
+        { band: 6, gain: 0.15 },
+        { band: 7, gain: 0.22 },
+        { band: 8, gain: 0.25 },
+        { band: 9, gain: 0.2 }
+    ],
+    electronic: [
+        { band: 0, gain: 0.3 },
+        { band: 1, gain: 0.25 },
+        { band: 2, gain: 0.05 },
+        { band: 3, gain: -0.05 },
+        { band: 4, gain: 0.0 },
+        { band: 5, gain: 0.15 },
+        { band: 6, gain: 0.22 },
+        { band: 7, gain: 0.2 },
+        { band: 8, gain: 0.25 },
+        { band: 9, gain: 0.28 }
+    ],
+    soft: [
+        { band: 0, gain: 0.0 },
+        { band: 1, gain: 0.0 },
+        { band: 2, gain: -0.05 },
+        { band: 3, gain: -0.05 },
+        { band: 4, gain: -0.08 },
+        { band: 5, gain: -0.1 },
+        { band: 6, gain: -0.15 },
+        { band: 7, gain: -0.18 },
+        { band: 8, gain: -0.2 },
+        { band: 9, gain: -0.22 }
+    ]
+};
+
+async function applyAudioFilter(player, preset) {
+    const fm = player.filterManager;
+    if (!fm) {
+        throw new Error("FILTER_MANAGER_UNAVAILABLE");
+    }
+
+    if (typeof fm.resetFilters === "function") {
+        await fm.resetFilters();
+    }
+
+    if (preset === "normal") {
+        // Already reset
+    } else if (EQ_PRESETS[preset]) {
+        if (typeof fm.setEQ === "function") {
+            await fm.setEQ(EQ_PRESETS[preset]);
+        }
+    } else if (preset === "nightcore") {
+        if (typeof fm.setTimescale === "function") {
+            await fm.setTimescale({ speed: 1.2, pitch: 1.2, rate: 1.0 });
+        }
+    } else if (preset === "vaporwave") {
+        if (typeof fm.setTimescale === "function") {
+            await fm.setTimescale({ speed: 0.85, pitch: 0.85, rate: 1.0 });
+        }
+    } else if (preset === "8d") {
+        if (typeof fm.setRotation === "function") {
+            await fm.setRotation({ rotationHz: 0.2 });
+        }
+    } else if (preset === "karaoke") {
+        if (typeof fm.setKaraoke === "function") {
+            await fm.setKaraoke({ level: 1.0, monoLevel: 1.0, filterBand: 220.0, filterWidth: 100.0 });
+        }
+    }
+
+    if (typeof player.set === "function") {
+        player.set("audioFilter", preset);
+    }
+}
 
 /**
  * Cek apakah member ini DJ AKTIF di guild - orang yang terakhir kali
@@ -184,16 +297,91 @@ const actions = {
     },
 
     async ADD_TRACK(client, guildId, payload) {
-        const player = getPlayer(client, guildId);
-        if (!player) return { ok: false, reason: "NO_ACTIVE_PLAYER" };
-
-        const query = payload?.uri || payload?.query;
-        if (!query) return { ok: false, reason: "INVALID_QUERY" };
-
         const requester = {
             id: payload?.requestedBy?.id ?? "dashboard",
             username: payload?.requestedBy?.username ?? "Dashboard"
         };
+
+        let player = getPlayer(client, guildId);
+        if (!player) {
+            const voiceChannelId = payload?.voiceChannelId;
+            if (!voiceChannelId || !/^\d{5,30}$/.test(String(voiceChannelId))) {
+                return { ok: false, reason: "VOICE_CHANNEL_REQUIRED" };
+            }
+
+            const guild = client.guilds.cache.get(guildId);
+            if (!guild) return { ok: false, reason: "GUILD_NOT_FOUND" };
+
+            const channel = guild.channels.cache.get(String(voiceChannelId));
+            if (!channel || !channel.isVoiceBased()) {
+                return { ok: false, reason: "INVALID_VOICE_CHANNEL" };
+            }
+
+            const me = guild.members.me;
+            const perms = me ? channel.permissionsFor(me) : null;
+            if (
+                !perms ||
+                !perms.has([
+                    PermissionFlagsBits.ViewChannel,
+                    PermissionFlagsBits.Connect,
+                    PermissionFlagsBits.Speak
+                ])
+            ) {
+                return { ok: false, reason: "MISSING_VOICE_PERMISSIONS" };
+            }
+
+            let resolvedTextChannelId = undefined;
+            const textChannelId = payload?.textChannelId;
+            if (textChannelId && /^\d{5,30}$/.test(String(textChannelId))) {
+                const textChannel = guild.channels.cache.get(String(textChannelId));
+                if (!textChannel || !textChannel.isTextBased() || textChannel.isVoiceBased()) {
+                    return { ok: false, reason: "INVALID_TEXT_CHANNEL" };
+                }
+                const textPerms = me ? textChannel.permissionsFor(me) : null;
+                if (
+                    !textPerms ||
+                    !textPerms.has([
+                        PermissionFlagsBits.ViewChannel,
+                        PermissionFlagsBits.SendMessages,
+                        PermissionFlagsBits.EmbedLinks
+                    ])
+                ) {
+                    return { ok: false, reason: "MISSING_TEXT_PERMISSIONS" };
+                }
+                resolvedTextChannelId = textChannel.id;
+            }
+
+            player = client.lavalink.createPlayer({
+                guildId,
+                voiceChannelId: channel.id,
+                textChannelId: resolvedTextChannelId,
+                selfDeaf: true,
+                volume: 100
+            });
+            if (!player.connected) await player.connect();
+
+            if (!client.djGuilds) client.djGuilds = new Map();
+            const listeners = listListeners(client, guild, channel.id);
+            if (listeners.includes(requester.id)) {
+                client.djGuilds.set(guildId, {
+                    id: requester.id,
+                    username: requester.username,
+                    avatarURL: null
+                });
+            } else if (listeners.length > 0) {
+                const fallbackMember = guild.members.cache.get(listeners[0]);
+                client.djGuilds.set(guildId, {
+                    id: listeners[0],
+                    username: fallbackMember?.user?.username ?? fallbackMember?.displayName ?? "Unknown",
+                    avatarURL: fallbackMember?.user?.displayAvatarURL?.() ?? null
+                });
+            } else {
+                client.djGuilds.delete(guildId);
+            }
+        }
+
+        const query = payload?.uri || payload?.query;
+        if (!query) return { ok: false, reason: "INVALID_QUERY" };
 
         const result = await searchTracks(player, query, requester);
         if (!result || result.unsafe) {
@@ -272,6 +460,20 @@ const actions = {
         await applySpotifyLikeSkip(player, index);
         // trackEnd/trackStart listener yang akan broadcast state selanjutnya
         return { ok: true };
+    },
+
+    async SET_FILTER(client, guildId, payload) {
+        const player = getPlayer(client, guildId);
+        if (!player) return { ok: false, reason: "NO_ACTIVE_PLAYER" };
+
+        const preset = String(payload?.filter || "normal").toLowerCase();
+        if (!AUDIO_FILTERS.includes(preset)) {
+            return { ok: false, reason: "INVALID_FILTER" };
+        }
+
+        await applyAudioFilter(player, preset);
+        await sync(client, guildId, player);
+        return { ok: true };
     }
 };
 
@@ -290,4 +492,4 @@ async function executeMusicAction(client, guildId, action, payload) {
     }
 }
 
-module.exports = { executeMusicAction, clampVolume, isMusicController, checkMusicAccess, isDJ };
+module.exports = { executeMusicAction, clampVolume, isMusicController, checkMusicAccess, isDJ, AUDIO_FILTERS };

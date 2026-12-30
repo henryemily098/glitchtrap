@@ -68,21 +68,29 @@ export default async function Leveling({ params }: { params: Promise<{ id: strin
     // exception khusus (NEXT_REDIRECT) buat kerja - makanya dipanggil DI LUAR
     // try/catch, biar nggak ketangkep sebagai "error" biasa dan malah gagal redirect.
     let disabledGames: string[] = [];
+    let minigamesEnabled = true;
     try {
         const status = await api.getPublicMinigames(id);
         disabledGames = status?.disabledGames || [];
+        if (typeof status?.minigamesEnabled === "boolean") {
+            minigamesEnabled = status.minigamesEnabled;
+        }
     } catch (error) {
         console.error(`[Minigames/${id}/${gameId}] Gagal ambil status per-guild, fail-open:`, error);
     }
-    if (disabledGames.includes(gameId)) {
-        redirect("/");
-    }
+
+    const blockedReason: "module_disabled" | "game_disabled" | null = !minigamesEnabled
+        ? "module_disabled"
+        : disabledGames.includes(gameId)
+        ? "game_disabled"
+        : null;
 
     return (
         <Component
             guildId={id}
             gameId={gameId}
             initialLang={initialLang}
+            blockedReason={blockedReason}
         />
     );
 }
