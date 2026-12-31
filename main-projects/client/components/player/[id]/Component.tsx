@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
     BsBroadcast,
@@ -63,6 +63,7 @@ interface PublicPlayerProps {
     initialLang: "en" | "id";
     initialData: PublicMusicData | null;
     errored: boolean;
+    wsBase: string;
 }
 
 const content = {
@@ -140,10 +141,11 @@ function formatTime(ms?: number) {
     return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-export default function Component({ user, serverId, initialLang, initialData, errored }: PublicPlayerProps) {
+export default function Component({ user, serverId, initialLang, initialData, errored, wsBase }: PublicPlayerProps) {
     const [lang, setLang] = useState<"en" | "id">(initialLang);
     const [data, setData] = useState<PublicMusicData | null>(initialData);
     const [isError, setIsError] = useState(errored);
+    const [wsConnected, setWsConnected] = useState(false);
     const t = content[lang];
 
     const onLanguageChange = (selectedLang: "en" | "id") => {
@@ -151,8 +153,69 @@ export default function Component({ user, serverId, initialLang, initialData, er
         document.cookie = `NEXT_LOCALE=${selectedLang}; path=/; max-age=31536000; SameSite=Lax`;
     };
 
-    // Polling live state setiap 4 detik selama tab aktif
+    const wsRef = useRef<WebSocket | null>(null);
+    const reconnectAttempt = useRef(0);
+    const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const unmounted = useRef(false);
+    const connectRef = useRef<() => void>(() => {});
+
+    const scheduleReconnect = useCallback(() => {
+        if (unmounted.current) return;
+        const delay = Math.min(1000 * 2 ** reconnectAttempt.current, 30_000);
+        reconnectAttempt.current += 1;
+        if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+        reconnectTimer.current = setTimeout(() => connectRef.current(), delay);
+    }, []);
+
+    const connect = useCallback(() => {
+        if (unmounted.current || !wsBase) return;
+
+        const ws = new WebSocket(`${wsBase}/ws/public/music/${encodeURIComponent(serverId)}`);
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+            reconnectAttempt.current = 0;
+            setWsConnected(true);
+        };
+
+        ws.onmessage = (event) => {
+            try {
+                const nextPlayer: PublicPlayerState = JSON.parse(event.data);
+                setData((prev) =>
+                    prev ? { ...prev, player: { ...prev.player, ...nextPlayer } } : prev
+                );
+                setIsError(false);
+            } catch {
+                // payload rusak - abaikan, tunggu update berikutnya
+            }
+        };
+
+        ws.onclose = () => {
+            if (wsRef.current !== ws) return;
+            setWsConnected(false);
+            scheduleReconnect();
+        };
+
+        ws.onerror = () => ws.close();
+    }, [serverId, wsBase, scheduleReconnect]);
+
     useEffect(() => {
+        unmounted.current = false;
+        connectRef.current = connect;
+        connect();
+
+        return () => {
+            unmounted.current = true;
+            if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+            const socket = wsRef.current;
+            wsRef.current = null;
+            socket?.close();
+        };
+    }, [connect]);
+
+    // Fallback polling hanya aktif jika WebSocket sedang terputus / wsBase kosong
+    useEffect(() => {
+        if (wsConnected) return;
         let active = true;
 
         const fetchState = async () => {
@@ -180,7 +243,7 @@ export default function Component({ user, serverId, initialLang, initialData, er
             active = false;
             clearInterval(interval);
         };
-    }, [serverId]);
+    }, [serverId, wsConnected]);
 
     const player = data?.player;
     const track = player?.currentTrack ?? null;

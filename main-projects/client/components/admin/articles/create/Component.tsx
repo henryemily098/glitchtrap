@@ -7,11 +7,11 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { BlockType, ArticleBlock } from "@/data/dummy_articles";
 import { createArticleAction } from "../../actions";
-import { 
-    BsArrowLeft, 
-    BsJournalPlus, 
-    BsImage, 
-    BsTag, 
+import {
+    BsArrowLeft,
+    BsJournalPlus,
+    BsImage,
+    BsTag,
     BsCheck2Circle,
     BsTrash,
     BsArrowUp,
@@ -32,9 +32,109 @@ interface ExtendedArticleBlock extends ArticleBlock {
     imageSourceType?: "url" | "upload";
 }
 
-export default function CreateArticlePage({ user, initialLang = "id" }: CreateArticleProps) {
+const content = {
+    en: {
+        back: "Back to Articles",
+        moduleTag: "MODULAR_BLOCK_EDITOR // CREATE",
+        title: "Create New Article (Block System)",
+        subtitle: "Build articles with modular blocks and image options via Link URL or direct file upload.",
+        categoryLabel: "Article Category",
+        categories: {
+            update: "Update / Patch Notes",
+            announcement: "Announcement",
+            event: "Event",
+            guide: "Guide"
+        },
+        versionLabel: "Version Badge (Optional)",
+        versionPlaceholder: "Example: v2.1.0",
+        featuredLabel: "Featured Article (Hero)",
+        titleEnLabel: "Title (EN)",
+        titleEnPlaceholder: "Main Article Title",
+        titleIdLabel: "Title (ID - Optional)",
+        titleIdPlaceholder: "Judul Artikel Utama",
+        summaryEnLabel: "Summary (EN)",
+        summaryEnPlaceholder: "Short summary...",
+        summaryIdLabel: "Summary (ID - Optional)",
+        summaryIdPlaceholder: "Ringkasan singkat...",
+        bannerLabel: "Main Banner Image",
+        linkUrl: "Link URL",
+        uploadFile: "Upload File",
+        tagsLabel: "Tags (Comma-separated)",
+        tagsPlaceholder: "Update, Patch, Feature",
+        blocksHeading: "Article Content Blocks",
+        addHeading: "+ Section Heading",
+        addParagraph: "+ Paragraph",
+        addImage: "+ Image",
+        blockBadgePrefix: "Block",
+        blockImageSourceLabel: "Block Image Source",
+        blockEnLabel: "English (EN)",
+        blockIdLabel: "Indonesian (ID - Optional)",
+        blockHeadingEnPlaceholder: "Heading text...",
+        blockParagraphEnPlaceholder: "Paragraph text...",
+        blockHeadingIdPlaceholder: "Teks judul bagian...",
+        blockParagraphIdPlaceholder: "Teks paragraf...",
+        cancel: "Cancel",
+        saving: "Saving...",
+        publish: "Publish Modular Article",
+        requiredAlert: "Title (EN) and Summary (EN) are required.",
+        createFailed: "Failed to create article.",
+        createSuccess: "Article published successfully!",
+        createRetryError: "Failed to create article, please try again."
+    },
+    id: {
+        back: "Kembali ke Daftar Artikel",
+        moduleTag: "MODULAR_BLOCK_EDITOR // CREATE",
+        title: "Buat Artikel Baru (Sistem Blok)",
+        subtitle: "Susun artikel dengan blok modular dan opsi gambar melalui Link URL atau Upload file langsung.",
+        categoryLabel: "Kategori Artikel",
+        categories: {
+            update: "Update / Patch Notes",
+            announcement: "Pengumuman",
+            event: "Event",
+            guide: "Panduan"
+        },
+        versionLabel: "Version Badge (Opsional)",
+        versionPlaceholder: "Contoh: v2.1.0",
+        featuredLabel: "Artikel Unggulan (Hero)",
+        titleEnLabel: "Judul (EN)",
+        titleEnPlaceholder: "Main Article Title",
+        titleIdLabel: "Judul (ID - Opsional)",
+        titleIdPlaceholder: "Judul Artikel Utama",
+        summaryEnLabel: "Ringkasan / Summary (EN)",
+        summaryEnPlaceholder: "Short summary...",
+        summaryIdLabel: "Ringkasan / Summary (ID - Opsional)",
+        summaryIdPlaceholder: "Ringkasan singkat...",
+        bannerLabel: "Gambar Banner Utama",
+        linkUrl: "Link URL",
+        uploadFile: "Upload File",
+        tagsLabel: "Tags (Pisahkan dengan koma)",
+        tagsPlaceholder: "Update, Patch, Feature",
+        blocksHeading: "Susunan Blok Konten Artikel",
+        addHeading: "+ Judul Bagian",
+        addParagraph: "+ Paragraf",
+        addImage: "+ Gambar",
+        blockBadgePrefix: "Blok",
+        blockImageSourceLabel: "Sumber Gambar Blok",
+        blockEnLabel: "Bahasa Inggris (EN)",
+        blockIdLabel: "Bahasa Indonesia (ID - Opsional)",
+        blockHeadingEnPlaceholder: "Heading text...",
+        blockParagraphEnPlaceholder: "Paragraph text...",
+        blockHeadingIdPlaceholder: "Teks judul bagian...",
+        blockParagraphIdPlaceholder: "Teks paragraf...",
+        cancel: "Batal",
+        saving: "Menyimpan...",
+        publish: "Publikasikan Artikel Modular",
+        requiredAlert: "Judul (EN) dan Ringkasan (EN) wajib diisi.",
+        createFailed: "Gagal membuat artikel.",
+        createSuccess: "Artikel berhasil dipublikasikan!",
+        createRetryError: "Gagal membuat artikel, coba lagi."
+    }
+};
+
+export default function CreateArticlePage({ user, initialLang = "en" }: CreateArticleProps) {
     const router = useRouter();
     const [lang, setLang] = useState<"en" | "id">(initialLang);
+    const t = content[lang];
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Form Meta State
@@ -81,24 +181,24 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
             valueId: "", // Always string
             imageSourceType: type === "image" ? "url" : "url"
         };
-        setBlocks(prev => [...prev, newBlock]);
+        setBlocks((prev) => [...prev, newBlock]);
     };
 
     const removeBlock = (id: string) => {
-        setBlocks(prev => prev.filter(b => b.id !== id));
+        setBlocks((prev) => prev.filter((b) => b.id !== id));
     };
 
     // FIX 2: Mencegah nilai null/undefined masuk ke state
     const updateBlockValue = (id: string, langField: "valueEn" | "valueId", val: string) => {
-        setBlocks(prev => prev.map(b => b.id === id ? { ...b, [langField]: val ?? "" } : b));
+        setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, [langField]: val ?? "" } : b)));
     };
 
     // FIX 3: Jangan reset valueEn/valueId menjadi undefined saat ganti mode gambar
     const updateBlockSourceType = (id: string, sourceType: "url" | "upload") => {
-        setBlocks(prev => prev.map(b => b.id === id ? { ...b, imageSourceType: sourceType, valueEn: "", valueId: "" } : b));
+        setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, imageSourceType: sourceType, valueEn: "", valueId: "" } : b)));
         // Ganti balik ke mode "url" - file lama (kalau ada) udah nggak relevan lagi, dibuang dari tracking.
         if (sourceType === "url") {
-            setBlockFiles(prev => {
+            setBlockFiles((prev) => {
                 const next = { ...prev };
                 delete next[id];
                 return next;
@@ -110,8 +210,8 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
         const file = e.target.files?.[0];
         if (file) {
             const localUrl = URL.createObjectURL(file);
-            setBlocks(prev => prev.map(b => b.id === blockId ? { ...b, valueEn: localUrl, valueId: localUrl } : b));
-            setBlockFiles(prev => ({ ...prev, [blockId]: file }));
+            setBlocks((prev) => prev.map((b) => (b.id === blockId ? { ...b, valueEn: localUrl, valueId: localUrl } : b)));
+            setBlockFiles((prev) => ({ ...prev, [blockId]: file }));
         }
     };
 
@@ -130,14 +230,14 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
         if (isSubmitting) return;
 
         if (!titleEn.trim() || !summaryEn.trim()) {
-            alert("Judul (EN) dan Ringkasan (EN) wajib diisi.");
+            alert(t.requiredAlert);
             return;
         }
 
         setIsSubmitting(true);
         (async () => {
             try {
-                const tags = tagsInput.split(",").map(t => t.trim()).filter(Boolean);
+                const tags = tagsInput.split(",").map((tag) => tag.trim()).filter(Boolean);
                 const formData = new FormData();
 
                 formData.append("titleEn", titleEn);
@@ -185,15 +285,15 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
 
                 const result = await createArticleAction(formData);
                 if (!result.success) {
-                    alert(result.message || "Gagal membuat artikel.");
+                    alert(result.message || t.createFailed);
                     setIsSubmitting(false);
                     return;
                 }
 
-                alert("Artikel berhasil dipublikasikan!");
+                alert(t.createSuccess);
                 router.push("/admin/articles");
-            } catch (error) {
-                alert("Gagal membuat artikel, coba lagi.");
+            } catch {
+                alert(t.createRetryError);
                 setIsSubmitting(false);
             }
         })();
@@ -204,47 +304,47 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
             <Navbar user={user} currentLang={lang} changeLang={onLanguageChange} />
 
             <main className="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-24 space-y-8 flex-1 text-xs text-gray-300">
-                <Link 
-                    href="/admin/articles" 
+                <Link
+                    href="/admin/articles"
                     className="inline-flex items-center gap-2 text-gray-400 hover:text-white text-xs font-medium transition-colors"
                 >
-                    <BsArrowLeft /> Kembali ke Dashboard Admin
+                    <BsArrowLeft /> {t.back}
                 </Link>
 
                 <div className="bg-[#0c0a0f] border border-neutral-800 p-6 md:p-8 rounded-2xl relative overflow-hidden space-y-2">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-950/80 border border-purple-500/40 text-purple-300 text-[11px] font-mono">
                         <BsJournalPlus className="text-purple-400" />
-                        <span>MODULAR_BLOCK_EDITOR // CREATE</span>
+                        <span>{t.moduleTag}</span>
                     </div>
                     <h1 className="text-2xl font-extrabold text-white tracking-tight">
-                        Buat Artikel Baru (Sistem Blok)
+                        {t.title}
                     </h1>
                     <p className="text-gray-400 text-xs">
-                        Susun artikel dengan blok modular dan opsi gambar melalui Link URL atau Upload file langsung.
+                        {t.subtitle}
                     </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="bg-[#0c0a0f] border border-neutral-800 rounded-2xl p-6 md:p-8 space-y-6 shadow-xl">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="space-y-2">
-                            <label className="text-white font-semibold">Kategori Artikel</label>
-                            <select 
+                            <label className="text-white font-semibold">{t.categoryLabel}</label>
+                            <select
                                 value={category}
                                 onChange={(e: any) => setCategory(e.target.value)}
                                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-purple-500"
                             >
-                                <option value="update">Update / Patch Notes</option>
-                                <option value="announcement">Announcement</option>
-                                <option value="event">Event</option>
-                                <option value="guide">Guide</option>
+                                <option value="update">{t.categories.update}</option>
+                                <option value="announcement">{t.categories.announcement}</option>
+                                <option value="event">{t.categories.event}</option>
+                                <option value="guide">{t.categories.guide}</option>
                             </select>
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-white font-semibold">Version Badge (Opsional)</label>
-                            <input 
+                            <label className="text-white font-semibold">{t.versionLabel}</label>
+                            <input
                                 type="text"
-                                placeholder="Contoh: v2.1.0"
+                                placeholder={t.versionPlaceholder}
                                 value={versionBadge}
                                 onChange={(e) => setVersionBadge(e.target.value)}
                                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-white placeholder:text-gray-600 focus:outline-none focus:border-purple-500"
@@ -253,34 +353,34 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
 
                         <div className="flex items-center pt-6">
                             <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                                <input 
+                                <input
                                     type="checkbox"
                                     checked={isFeatured}
                                     onChange={(e) => setIsFeatured(e.target.checked)}
                                     className="w-4 h-4 rounded bg-neutral-900 border-neutral-700 text-purple-600 focus:ring-purple-500"
                                 />
-                                <span className="text-white font-semibold">Featured Article (Hero)</span>
+                                <span className="text-white font-semibold">{t.featuredLabel}</span>
                             </label>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <label className="text-white font-semibold">Judul (EN) <span className="text-purple-400">*</span></label>
-                            <input 
+                            <label className="text-white font-semibold">{t.titleEnLabel} <span className="text-purple-400">*</span></label>
+                            <input
                                 type="text"
                                 required
-                                placeholder="Main Article Title"
+                                placeholder={t.titleEnPlaceholder}
                                 value={titleEn}
                                 onChange={(e) => setTitleEn(e.target.value)}
                                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-purple-500"
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-white font-semibold">Judul (ID - Opsional)</label>
-                            <input 
+                            <label className="text-white font-semibold">{t.titleIdLabel}</label>
+                            <input
                                 type="text"
-                                placeholder="Judul Artikel Utama"
+                                placeholder={t.titleIdPlaceholder}
                                 value={titleId}
                                 onChange={(e) => setTitleId(e.target.value)}
                                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-purple-500"
@@ -290,21 +390,21 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <label className="text-white font-semibold">Ringkasan / Summary (EN) <span className="text-purple-400">*</span></label>
-                            <textarea 
+                            <label className="text-white font-semibold">{t.summaryEnLabel} <span className="text-purple-400">*</span></label>
+                            <textarea
                                 rows={2}
                                 required
-                                placeholder="Short summary..."
+                                placeholder={t.summaryEnPlaceholder}
                                 value={summaryEn}
                                 onChange={(e) => setSummaryEn(e.target.value)}
                                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-purple-500 resize-none"
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-white font-semibold">Ringkasan / Summary (ID - Opsional)</label>
-                            <textarea 
+                            <label className="text-white font-semibold">{t.summaryIdLabel}</label>
+                            <textarea
                                 rows={2}
-                                placeholder="Ringkasan singkat..."
+                                placeholder={t.summaryIdPlaceholder}
                                 value={summaryId}
                                 onChange={(e) => setSummaryId(e.target.value)}
                                 className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-purple-500 resize-none"
@@ -314,27 +414,27 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
 
                     <div className="space-y-3 bg-neutral-900/40 border border-neutral-800 p-4 rounded-xl">
                         <div className="flex items-center justify-between">
-                            <label className="text-white font-semibold flex items-center gap-1.5"><BsImage /> Gambar Banner Utama</label>
+                            <label className="text-white font-semibold flex items-center gap-1.5"><BsImage /> {t.bannerLabel}</label>
                             <div className="flex items-center gap-1 bg-neutral-900 border border-neutral-800 rounded-lg p-0.5">
                                 <button
                                     type="button"
                                     onClick={() => { setBannerSourceType("url"); setBannerImage(""); setBannerFile(null); }}
                                     className={`px-2.5 py-1 rounded-md text-[10px] font-medium transition-all ${bannerSourceType === "url" ? "bg-purple-600 text-white" : "text-gray-400 hover:text-white"}`}
                                 >
-                                    <BsLink45Deg className="inline mr-1" /> Link URL
+                                    <BsLink45Deg className="inline mr-1" /> {t.linkUrl}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setBannerSourceType("upload")}
                                     className={`px-2.5 py-1 rounded-md text-[10px] font-medium transition-all ${bannerSourceType === "upload" ? "bg-purple-600 text-white" : "text-gray-400 hover:text-white"}`}
                                 >
-                                    <BsUpload className="inline mr-1" /> Upload File
+                                    <BsUpload className="inline mr-1" /> {t.uploadFile}
                                 </button>
                             </div>
                         </div>
 
                         {bannerSourceType === "url" ? (
-                            <input 
+                            <input
                                 key="banner-url-input"
                                 type="url"
                                 placeholder="https://images.unsplash.com/..."
@@ -343,7 +443,7 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                                 className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-purple-500"
                             />
                         ) : (
-                            <input 
+                            <input
                                 key="banner-file-input"
                                 type="file"
                                 accept="image/*"
@@ -360,10 +460,10 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-white font-semibold flex items-center gap-1.5"><BsTag /> Tags (Pisahkan dengan koma)</label>
-                        <input 
+                        <label className="text-white font-semibold flex items-center gap-1.5"><BsTag /> {t.tagsLabel}</label>
+                        <input
                             type="text"
-                            placeholder="Update, Patch, Feature"
+                            placeholder={t.tagsPlaceholder}
                             value={tagsInput}
                             onChange={(e) => setTagsInput(e.target.value)}
                             className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-purple-500"
@@ -371,29 +471,29 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                     </div>
 
                     <div className="space-y-4 pt-4 border-t border-neutral-800">
-                        <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-bold text-white">Susunan Blok Konten Artikel</h3>
-                            <div className="flex items-center gap-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <h3 className="text-sm font-bold text-white">{t.blocksHeading}</h3>
+                            <div className="flex flex-wrap items-center gap-2">
                                 <button
                                     type="button"
                                     onClick={() => addBlock("heading")}
                                     className="px-3 py-1.5 bg-neutral-900 border border-neutral-700 hover:border-purple-500 text-white rounded-lg font-medium flex items-center gap-1.5 transition-all cursor-pointer"
                                 >
-                                    <BsTypeH2 /> + Judul Bagian
+                                    <BsTypeH2 /> {t.addHeading}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => addBlock("paragraph")}
                                     className="px-3 py-1.5 bg-neutral-900 border border-neutral-700 hover:border-purple-500 text-white rounded-lg font-medium flex items-center gap-1.5 transition-all cursor-pointer"
                                 >
-                                    <BsTextParagraph /> + Paragraf
+                                    <BsTextParagraph /> {t.addParagraph}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => addBlock("image")}
                                     className="px-3 py-1.5 bg-neutral-900 border border-neutral-700 hover:border-purple-500 text-white rounded-lg font-medium flex items-center gap-1.5 transition-all cursor-pointer"
                                 >
-                                    <BsImage /> + Gambar
+                                    <BsImage /> {t.addImage}
                                 </button>
                             </div>
                         </div>
@@ -405,29 +505,29 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                                         <div className="flex items-center gap-2 font-mono text-[10px] text-purple-400">
                                             <span>#{index + 1}</span>
                                             <span className="uppercase bg-purple-950/80 px-2 py-0.5 rounded border border-purple-500/30">
-                                                Blok {block.type}
+                                                {t.blockBadgePrefix} {block.type}
                                             </span>
                                         </div>
 
                                         <div className="flex items-center gap-1">
-                                            <button 
-                                                type="button" 
-                                                disabled={index === 0} 
+                                            <button
+                                                type="button"
+                                                disabled={index === 0}
                                                 onClick={() => moveBlock(index, "up")}
                                                 className="p-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded disabled:opacity-30 cursor-pointer"
                                             >
                                                 <BsArrowUp />
                                             </button>
-                                            <button 
-                                                type="button" 
-                                                disabled={index === blocks.length - 1} 
+                                            <button
+                                                type="button"
+                                                disabled={index === blocks.length - 1}
                                                 onClick={() => moveBlock(index, "down")}
                                                 className="p-1.5 bg-neutral-800 hover:bg-neutral-700 text-gray-300 rounded disabled:opacity-30 cursor-pointer"
                                             >
                                                 <BsArrowDown />
                                             </button>
-                                            <button 
-                                                type="button" 
+                                            <button
+                                                type="button"
                                                 onClick={() => removeBlock(block.id)}
                                                 className="p-1.5 bg-red-950/80 hover:bg-red-900 text-red-300 rounded border border-red-500/30 cursor-pointer ml-2"
                                             >
@@ -439,27 +539,27 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                                     {block.type === "image" ? (
                                         <div className="space-y-3">
                                             <div className="flex items-center justify-between">
-                                                <label className="text-[11px] text-gray-400">Sumber Gambar Blok</label>
+                                                <label className="text-[11px] text-gray-400">{t.blockImageSourceLabel}</label>
                                                 <div className="flex items-center gap-1 bg-neutral-950 border border-neutral-800 rounded-lg p-0.5">
                                                     <button
                                                         type="button"
                                                         onClick={() => updateBlockSourceType(block.id, "url")}
                                                         className={`px-2 py-0.5 rounded text-[10px] font-medium transition-all ${block.imageSourceType !== "upload" ? "bg-purple-600 text-white" : "text-gray-400 hover:text-white"}`}
                                                     >
-                                                        Link URL
+                                                        {t.linkUrl}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => updateBlockSourceType(block.id, "upload")}
                                                         className={`px-2 py-0.5 rounded text-[10px] font-medium transition-all ${block.imageSourceType === "upload" ? "bg-purple-600 text-white" : "text-gray-400 hover:text-white"}`}
                                                     >
-                                                        Upload File
+                                                        {t.uploadFile}
                                                     </button>
                                                 </div>
                                             </div>
 
                                             {block.imageSourceType === "upload" ? (
-                                                <input 
+                                                <input
                                                     key="block-file-input"
                                                     type="file"
                                                     accept="image/*"
@@ -467,7 +567,7 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                                                     className="w-full text-gray-400 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-950 file:text-purple-300 hover:file:bg-purple-900 cursor-pointer"
                                                 />
                                             ) : (
-                                                <input 
+                                                <input
                                                     key="block-url-input"
                                                     type="url"
                                                     required
@@ -490,21 +590,21 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                                     ) : (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div className="space-y-1">
-                                                <label className="text-[10px] text-gray-400">Bahasa Inggris (EN)</label>
+                                                <label className="text-[10px] text-gray-400">{t.blockEnLabel}</label>
                                                 {block.type === "heading" ? (
-                                                    <input 
+                                                    <input
                                                         type="text"
                                                         required
-                                                        placeholder="Heading text..."
+                                                        placeholder={t.blockHeadingEnPlaceholder}
                                                         value={block.valueEn ?? ""} // FIX 4
                                                         onChange={(e) => updateBlockValue(block.id, "valueEn", e.target.value)}
                                                         className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2 text-white focus:outline-none focus:border-purple-500 text-xs font-bold"
                                                     />
                                                 ) : (
-                                                    <textarea 
+                                                    <textarea
                                                         rows={3}
                                                         required
-                                                        placeholder="Paragraph text..."
+                                                        placeholder={t.blockParagraphEnPlaceholder}
                                                         value={block.valueEn ?? ""} // FIX 4
                                                         onChange={(e) => updateBlockValue(block.id, "valueEn", e.target.value)}
                                                         className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2 text-white focus:outline-none focus:border-purple-500 resize-none text-xs"
@@ -513,19 +613,19 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                                             </div>
 
                                             <div className="space-y-1">
-                                                <label className="text-[10px] text-gray-400">Bahasa Indonesia (ID - Opsional)</label>
+                                                <label className="text-[10px] text-gray-400">{t.blockIdLabel}</label>
                                                 {block.type === "heading" ? (
-                                                    <input 
+                                                    <input
                                                         type="text"
-                                                        placeholder="Teks judul bagian..."
+                                                        placeholder={t.blockHeadingIdPlaceholder}
                                                         value={block.valueId ?? ""} // FIX 4
                                                         onChange={(e) => updateBlockValue(block.id, "valueId", e.target.value)}
                                                         className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2 text-white focus:outline-none focus:border-purple-500 text-xs font-bold"
                                                     />
                                                 ) : (
-                                                    <textarea 
+                                                    <textarea
                                                         rows={3}
-                                                        placeholder="Teks paragraf..."
+                                                        placeholder={t.blockParagraphIdPlaceholder}
                                                         value={block.valueId ?? ""} // FIX 4
                                                         onChange={(e) => updateBlockValue(block.id, "valueId", e.target.value)}
                                                         className="w-full bg-neutral-950 border border-neutral-800 rounded-lg p-2 text-white focus:outline-none focus:border-purple-500 resize-none text-xs"
@@ -540,18 +640,18 @@ export default function CreateArticlePage({ user, initialLang = "id" }: CreateAr
                     </div>
 
                     <div className="pt-4 border-t border-neutral-800 flex justify-end gap-3">
-                        <Link 
+                        <Link
                             href="/admin"
                             className="px-5 py-2.5 bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-gray-300 rounded-xl font-semibold transition-colors"
                         >
-                            Batal
+                            {t.cancel}
                         </Link>
                         <button
                             type="submit"
                             disabled={isSubmitting}
                             className="px-6 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl font-semibold flex items-center gap-2 transition-all shadow-lg shadow-purple-600/20 cursor-pointer"
                         >
-                            <BsCheck2Circle className="text-sm" /> {isSubmitting ? "Menyimpan..." : "Publikasikan Artikel Modular"}
+                            <BsCheck2Circle className="text-sm" /> {isSubmitting ? t.saving : t.publish}
                         </button>
                     </div>
                 </form>

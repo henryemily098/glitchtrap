@@ -12,7 +12,7 @@ interface QueueProps {
     lang: "en" | "id";
 }
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 15;
 
 function formatDuration(ms: number) {
     if (!ms) return "0:00";

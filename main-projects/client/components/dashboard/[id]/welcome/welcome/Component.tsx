@@ -27,6 +27,9 @@ const translations = {
         messageType: "Tipe Lampiran Pesan",
         cardOption: "Kartu Gambar Lampiran",
         embedOption: "Pesan Embed Discord",
+        noneOption: "Tanpa Lampiran (Teks Saja)",
+        removeImage: "Hapus Gambar",
+        plainTextOnlyPreview: "Hanya pesan teks biasa yang akan dikirim (tanpa kartu gambar maupun embed).",
         cardCustomizer: "Kustomisasi Kartu Welcome",
         bgImage: "Gambar Latar Belakang",
         mainText: "Teks Utama",
@@ -71,6 +74,9 @@ const translations = {
         messageType: "Message Attachment Type",
         cardOption: "Attachment Image Card",
         embedOption: "Discord Embed Message",
+        noneOption: "Disabled (Text Only)",
+        removeImage: "Remove Image",
+        plainTextOnlyPreview: "Only the plain text message will be sent (no image card or embed).",
         cardCustomizer: "Welcome Card Customizer",
         bgImage: "Background Image",
         mainText: "Main Text",
@@ -124,7 +130,7 @@ export default function Component({ serverId, channels, user, initialSettings, l
     const t = translations[lang] || translations.id;
 
     const [channel, setChannel] = useState<string>(initialSettings?.welcomeChannelId || "");
-    const [messageType, setMessageType] = useState<"card" | "embed">(initialSettings?.welcomeMessageType || "card");
+    const [messageType, setMessageType] = useState<"card" | "embed" | "none">(initialSettings?.welcomeMessageType || "card");
     const [content, setContent] = useState<string>(initialSettings?.welcomeContent || "");
     // undefined (belum pernah di-set/guild lama) dianggap enabled by default -
     // sama seperti default di sisi bot (welcomeHandler.js: `!== false`).
@@ -313,6 +319,24 @@ export default function Component({ serverId, channels, user, initialSettings, l
                         }
                     />
                 </label>
+                {value && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setValue("");
+                            setUploadedFiles((prev) => {
+                                const newFiles = { ...prev };
+                                delete newFiles[fieldKey];
+                                return newFiles;
+                            });
+                        }}
+                        className="px-3 bg-red-950/60 hover:bg-red-600 border border-red-500/30 rounded-lg text-red-300 hover:text-white cursor-pointer flex items-center justify-center shrink-0 transition-colors"
+                        title={t.removeImage}
+                        aria-label={t.removeImage}
+                    >
+                        <BsTrash className="w-3.5 h-3.5" />
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -421,7 +445,7 @@ export default function Component({ serverId, channels, user, initialSettings, l
                     {/* MESSAGE TYPE SELECTOR */}
                     <div className="bg-[#0c0a0f] border border-neutral-800 p-4 rounded-xl space-y-3">
                         <label className="font-bold text-white block">{t.messageType}</label>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <button
                                 type="button"
                                 onClick={() => setMessageType("card")}
@@ -443,6 +467,17 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                 }`}
                             >
                                 {t.embedOption}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setMessageType("none")}
+                                className={`p-3 rounded-lg border text-center cursor-pointer transition-all text-xs ${
+                                    messageType === "none"
+                                        ? "border-purple-500 bg-purple-950/20 text-purple-400 font-bold"
+                                        : "border-neutral-800 bg-neutral-900 text-gray-400 hover:border-neutral-700"
+                                }`}
+                            >
+                                {t.noneOption}
                             </button>
                         </div>
                     </div>
@@ -507,7 +542,7 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                 </div>
                             </div>
                         </div>
-                    ) : (
+                    ) : messageType === "embed" ? (
                         <div className="bg-[#0c0a0f] border border-neutral-800 p-4 rounded-xl space-y-4">
                             <label className="font-bold text-white block">{t.embedBuilder}</label>
 
@@ -687,7 +722,7 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                 )}
                             </div>
                         </div>
-                    )}
+                    ) : null}
                 </div>
 
                 {/* DISCORD PREVIEW */}
@@ -735,7 +770,7 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                             </p>
                                         </div>
                                     </div>
-                                ) : (
+                                ) : messageType === "embed" ? (
                                     <div className="border-l-4 rounded-r-lg bg-[#2b2d31] p-3 space-y-2" style={{ borderColor: color }}>
                                         {(authorName || authorIcon) && (
                                             <div className="flex items-center gap-2">
@@ -809,6 +844,10 @@ export default function Component({ serverId, channels, user, initialSettings, l
                                                 </span>
                                             </div>
                                         )}
+                                    </div>
+                                ) : (
+                                    <div className="rounded-lg border border-dashed border-neutral-700 bg-neutral-900/40 px-3 py-2.5 text-[11px] text-gray-400 italic">
+                                        {t.plainTextOnlyPreview}
                                     </div>
                                 )}
                             </div>

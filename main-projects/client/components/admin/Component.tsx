@@ -26,7 +26,8 @@ import {
     BsArrowLeft,
     BsPersonPlus,
     BsShieldShaded,
-    BsAward
+    BsAward,
+    BsCheckCircle
 } from "react-icons/bs";
 
 const OWNER_DISCORD_ID = "452264675099541505";
@@ -193,6 +194,15 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
     // Default role pilihan awal saat merender form promote
     const [newRole, setNewRole] = useState<AdminRole>("developer");
     const [isPending, startTransition] = useTransition();
+    const [notice, setNotice] = useState<{
+        type: "success" | "error" | "warning";
+        title: string;
+        message: string;
+    } | null>(null);
+
+    const showNotice = (type: "success" | "error" | "warning", title: string, message: string) => {
+        setNotice({ type, title, message });
+    };
 
     const canChangeRolePOV = isOwnerUser || userRole === "admin";
 
@@ -212,21 +222,32 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
 
         // Validasi tambahan jika role aktif adalah 'admin'
         if (activeRole === "admin" && (newRole === "admin" || newRole === "owner")) {
-            alert("Admin tidak memiliki izin untuk mengangkat role Admin lain atau Owner!");
+            showNotice(
+                "warning",
+                lang === "id" ? "Izin Tidak Cukup" : "Insufficient Permission",
+                lang === "id"
+                    ? "Admin tidak memiliki izin untuk mengangkat role Admin lain atau Owner!"
+                    : "Admins do not have permission to assign another Admin or Owner role!"
+            );
             return;
         }
 
         startTransition(async () => {
             const result = await assignStaffAction(newUserId.trim(), newUsername.trim(), newRole);
             if (!result.success) {
-                alert(result.message || "Gagal memberikan role.");
+                showNotice(
+                    "error",
+                    lang === "id" ? "Gagal Memberikan Role" : "Failed to Assign Role",
+                    result.message || (lang === "id" ? "Gagal memberikan role." : "Failed to assign role.")
+                );
                 return;
             }
 
+            const assignedUsername = newUsername.trim();
             const newStaff: AdminUser = {
                 id: newUserId.trim(),
-                username: newUsername.trim(),
-                avatar: result.staff?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${newUsername}`,
+                username: assignedUsername,
+                avatar: result.staff?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${assignedUsername}`,
                 role: newRole,
                 assignedAt: result.staff?.assignedAt || new Date().toISOString().split("T")[0]
             };
@@ -234,27 +255,57 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
             setStaffList([...staffList, newStaff]);
             setNewUserId("");
             setNewUsername("");
-            alert(`Role ${newRole} berhasil diberikan kepada ${newUsername}!`);
+            showNotice(
+                "success",
+                lang === "id" ? "Role Berhasil Diberikan" : "Role Assigned Successfully",
+                lang === "id"
+                    ? `Role ${newRole} berhasil diberikan kepada ${assignedUsername}!`
+                    : `Role ${newRole} has been assigned to ${assignedUsername}!`
+            );
         });
     };
 
     const handleRevokeRole = (id: string, targetRole: AdminRole) => {
         if (id === OWNER_DISCORD_ID || targetRole === "owner") {
-            alert("Akses Owner tingkat tertinggi tidak dapat dicabut!");
+            showNotice(
+                "warning",
+                lang === "id" ? "Akses Dilindungi" : "Protected Access",
+                lang === "id"
+                    ? "Akses Owner tingkat tertinggi tidak dapat dicabut!"
+                    : "Top-level Owner access cannot be revoked!"
+            );
             return;
         }
         if (activeRole === "admin" && targetRole === "admin") {
-            alert("Admin tidak dapat mencabut akses sesama Admin!");
+            showNotice(
+                "warning",
+                lang === "id" ? "Izin Tidak Cukup" : "Insufficient Permission",
+                lang === "id"
+                    ? "Admin tidak dapat mencabut akses sesama Admin!"
+                    : "Admins cannot revoke another Admin's access!"
+            );
             return;
         }
 
         startTransition(async () => {
             const result = await revokeStaffAction(id);
             if (!result.success) {
-                alert(result.message || "Gagal mencabut role.");
+                showNotice(
+                    "error",
+                    lang === "id" ? "Gagal Mencabut Role" : "Failed to Revoke Role",
+                    result.message || (lang === "id" ? "Gagal mencabut role." : "Failed to revoke role.")
+                );
                 return;
             }
-            setStaffList(staffList.filter(s => s.id !== id));
+            const removed = staffList.find((s) => s.id === id);
+            setStaffList(staffList.filter((s) => s.id !== id));
+            showNotice(
+                "success",
+                lang === "id" ? "Role Dicabut" : "Role Revoked",
+                lang === "id"
+                    ? `Akses ${removed?.username || id} berhasil dicabut.`
+                    : `${removed?.username || id}'s access has been revoked.`
+            );
         });
     };
 
@@ -264,11 +315,15 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
         startTransition(async () => {
             const result = await deleteArticleAction(articleId);
             if (!result.success) {
-                alert(result.message || "Gagal menghapus artikel.");
                 setDeletingArticleId(null);
+                showNotice(
+                    "error",
+                    lang === "id" ? "Gagal Menghapus Artikel" : "Failed to Delete Article",
+                    result.message || (lang === "id" ? "Gagal menghapus artikel." : "Failed to delete article.")
+                );
                 return;
             }
-            setArticles(articles.filter(art => art.id !== articleId));
+            setArticles(articles.filter((art) => art.id !== articleId));
             setDeletingArticleId(null);
         });
     };
@@ -649,6 +704,58 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
                             </button>
                             <button onClick={confirmDelete} className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5">
                                 <BsTrash /> {t.deleteModal.confirmBtn}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* POPUP NOTIFIKASI CUSTOM */}
+            {notice && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+                    onClick={() => setNotice(null)}
+                >
+                    <div
+                        className={`bg-[#0c0a0f] rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl border ${
+                            notice.type === "success"
+                                ? "border-emerald-500/40 shadow-emerald-950/40"
+                                : notice.type === "warning"
+                                ? "border-amber-500/40 shadow-amber-950/40"
+                                : "border-red-500/40 shadow-red-950/40"
+                        }`}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center gap-3 border-b border-neutral-800 pb-3">
+                            <div
+                                className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border ${
+                                    notice.type === "success"
+                                        ? "bg-emerald-950/80 border-emerald-500/40 text-emerald-400"
+                                        : notice.type === "warning"
+                                        ? "bg-amber-950/80 border-amber-500/40 text-amber-400"
+                                        : "bg-red-950/80 border-red-500/40 text-red-400"
+                                }`}
+                            >
+                                {notice.type === "success" ? <BsCheckCircle /> : <BsExclamationTriangle />}
+                            </div>
+                            <h3 className="text-sm font-bold text-white">{notice.title}</h3>
+                        </div>
+
+                        <p className="text-xs text-gray-300 leading-relaxed">{notice.message}</p>
+
+                        <div className="flex justify-end pt-1">
+                            <button
+                                type="button"
+                                onClick={() => setNotice(null)}
+                                className={`px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer transition-colors ${
+                                    notice.type === "success"
+                                        ? "bg-emerald-600 hover:bg-emerald-500"
+                                        : notice.type === "warning"
+                                        ? "bg-amber-600 hover:bg-amber-500"
+                                        : "bg-red-600 hover:bg-red-500"
+                                }`}
+                            >
+                                {lang === "id" ? "Mengerti" : "OK"}
                             </button>
                         </div>
                     </div>

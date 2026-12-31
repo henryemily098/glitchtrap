@@ -112,8 +112,13 @@ async function sendAndMaybeDm(member, settings, prefix, channel) {
     if (messageType === "card") {
         const attachment = await buildCardAttachment(settings, prefix, member, prefix);
         if (attachment) payload.files = [attachment];
-    } else {
+    } else if (messageType === "embed") {
         payload.embeds = [buildEmbed(member.client, settings, prefix, member)];
+    }
+
+    // Mode "none" tanpa teks konten sama sekali akan ditolak Discord (empty message).
+    if (!payload.content && !payload.files?.length && !payload.embeds?.length) {
+        return;
     }
 
     if (channel) {

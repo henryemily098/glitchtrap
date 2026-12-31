@@ -92,6 +92,8 @@ export default async function PublicPlayerPage({
         errored = true;
     }
 
+    const wsBase = (process.env.WS_PUBLIC_URL || process.env.API_DOMAIN || "").replace(/^http/, "ws").replace(/\/+$/, "");
+
     return (
         <Component
             user={user}
@@ -99,6 +101,7 @@ export default async function PublicPlayerPage({
             initialLang={initialLang}
             initialData={initialData}
             errored={errored}
+            wsBase={wsBase}
         />
     );
 }

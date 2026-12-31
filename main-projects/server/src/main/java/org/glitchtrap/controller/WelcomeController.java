@@ -197,14 +197,20 @@ public class WelcomeController {
                                       Map<String, Object> currentSettings) {
         List<String> staleObjectKeys = new ArrayList<>();
         for (Map.Entry<String, String> entry : uploadTargets.entrySet()) {
+            String key = entry.getValue();
+            String old = currentSettings.get(key) instanceof String value
+                    ? minioService.toObjectKey(value) : null;
+            boolean ownsOld = old != null && old.startsWith(folder + "/" + guildId + "/");
+
             MultipartFile file = request.getFile(entry.getKey());
             if (file != null && !file.isEmpty()) {
-                String objectKey = minioService.upload(file, folder, guildId, entry.getValue());
-                updates.put(entry.getValue(), objectKey);
-                String old = currentSettings.get(entry.getValue()) instanceof String value
-                        ? minioService.toObjectKey(value) : null;
+                String objectKey = minioService.upload(file, folder, guildId, key);
+                updates.put(key, objectKey);
                 // Hanya file milik server ini yang boleh dihapus.
-                if (old != null && old.startsWith(folder + "/" + guildId + "/")) staleObjectKeys.add(old);
+                if (ownsOld) staleObjectKeys.add(old);
+            } else if (ownsOld && updates.containsKey(key) && "".equals(updates.get(key))) {
+                // User menghapus gambar yang sebelumnya tersimpan di MinIO.
+                staleObjectKeys.add(old);
             }
         }
         return staleObjectKeys;
