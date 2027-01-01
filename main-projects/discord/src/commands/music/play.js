@@ -7,12 +7,12 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "play",
-        description: "Putar lagu dari YouTube/Soundcloud/link langsung",
+        description: "Play a track from YouTube, SoundCloud, or a direct URL",
         featureFlag: "music_enabled",
         options: [
             {
                 name: "query",
-                description: "Judul lagu atau URL",
+                description: "Song title or URL",
                 type: 3,
                 required: true
             }

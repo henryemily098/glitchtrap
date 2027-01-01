@@ -10,7 +10,8 @@ import {
     BsPersonWorkspace,
     BsRepeat,
     BsRepeat1,
-    BsSliders
+    BsSliders,
+    BsPower
 } from "react-icons/bs";
 import { MusicStatus } from "./Component";
 
@@ -53,7 +54,8 @@ const content = {
             off: "Loop: Off",
             queue: "Loop: Queue",
             track: "Loop: Track"
-        }
+        },
+        disconnectTitle: "Disconnect & clear queue"
     },
     id: {
         nowPlaying: "SEDANG DIPUTAR",
@@ -69,7 +71,8 @@ const content = {
             off: "Loop: Mati",
             queue: "Loop: Antrean",
             track: "Loop: 1 Lagu"
-        }
+        },
+        disconnectTitle: "Putuskan & hapus seluruh antrean"
     }
 };
 
@@ -141,6 +144,19 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
     const handleFilterChange = (nextFilter: string) => {
         setDisplayFilter(nextFilter);
         onAction("SET_FILTER", { filter: nextFilter });
+    };
+
+    const [disconnecting, setDisconnecting] = useState(false);
+    const canDisconnect = Boolean(track) || Boolean(status.voiceChannel);
+
+    const handleDisconnect = async () => {
+        if (!canDisconnect || disconnecting) return;
+        setDisconnecting(true);
+        try {
+            await onAction("STOP");
+        } finally {
+            setDisconnecting(false);
+        }
     };
 
     const loopButtonStyle =
@@ -263,6 +279,16 @@ export default function MusicPlayer({ status, onAction, lang, isConnected }: Pla
                         ) : (
                             <BsRepeat className="w-3.5 h-3.5 md:w-4 md:h-4" />
                         )}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleDisconnect}
+                        disabled={!canDisconnect || disconnecting}
+                        title={t.disconnectTitle}
+                        aria-label={t.disconnectTitle}
+                        className="p-2 md:p-2.5 rounded-full bg-red-950/20 border border-red-900/50 text-red-400 hover:bg-red-600/25 hover:border-red-500/70 hover:text-red-300 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                    >
+                        <BsPower className={`w-3.5 h-3.5 md:w-4 md:h-4 ${disconnecting ? "animate-pulse" : ""}`} />
                     </button>
                 </div>
 

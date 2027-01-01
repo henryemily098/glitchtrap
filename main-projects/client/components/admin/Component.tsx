@@ -594,7 +594,7 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
                                         </div>
                                     </Link>
 
-                                    <Link href="/admin/subscriptions" className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/50 hover:bg-neutral-900 hover:border-amber-500/40 transition-all group flex flex-col justify-between space-y-3 sm:col-span-2">
+                                    <Link href="/admin/subscriptions" className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/50 hover:bg-neutral-900 hover:border-amber-500/40 transition-all group flex flex-col justify-between space-y-3">
                                         <div className="flex items-center justify-between">
                                             <div className="w-8 h-8 rounded-lg bg-amber-950/80 border border-amber-500/30 flex items-center justify-center text-amber-400"><BsAward /></div>
                                             <BsArrowUpRight className="text-gray-600 group-hover:text-amber-400 transition-colors" />
@@ -602,6 +602,21 @@ export default function AdminDashboard({ user, initialLang = "id", initialStats,
                                         <div>
                                             <h3 className="text-xs font-bold text-white group-hover:text-amber-400 transition-colors">{t.modules.manageSubsTitle}</h3>
                                             <p className="text-[11px] text-gray-500 mt-1">{t.modules.manageSubsDesc}</p>
+                                        </div>
+                                    </Link>
+
+                                    <Link href="/admin/trivia" className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/50 hover:bg-neutral-900 hover:border-green-500/40 transition-all group flex flex-col justify-between space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <div className="w-8 h-8 rounded-lg bg-green-950/80 border border-green-500/30 flex items-center justify-center text-green-400"><BsCheckCircle /></div>
+                                            <BsArrowUpRight className="text-gray-600 group-hover:text-green-400 transition-colors" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-xs font-bold text-white group-hover:text-green-400 transition-colors">
+                                                {lang === "id" ? "Review FNaF Trivia" : "FNaF Trivia Review"}
+                                            </h3>
+                                            <p className="text-[11px] text-gray-500 mt-1">
+                                                {lang === "id" ? "Approve, edit, dan kelola soal komunitas." : "Approve, edit, and manage community questions."}
+                                            </p>
                                         </div>
                                     </Link>
                                 </div>

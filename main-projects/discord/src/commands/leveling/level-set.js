@@ -12,11 +12,11 @@ const { syncRewardRoles } = require("../../utils/roleSync");
 module.exports = {
     data: {
         name: "level-set",
-        description: "[Admin] Atur level seorang user secara langsung",
+        description: "[Admin] Set a user's level directly",
         featureFlag: "leveling_enabled",
         options: [
-            { name: "user", description: "User yang levelnya mau diatur", type: 6, required: true },
-            { name: "level", description: "Level tujuan (0 atau lebih)", type: 4, required: true }
+            { name: "user", description: "User whose level to set", type: 6, required: true },
+            { name: "level", description: "Target level (0 or higher)", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

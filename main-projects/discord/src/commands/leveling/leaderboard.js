@@ -8,7 +8,7 @@ const DASHBOARD_URL = process.env.DASHBOARD_URL || "http://localhost:3000";
 module.exports = {
     data: {
         name: "leaderboard",
-        description: "Lihat 10 peringkat teratas leveling di server ini",
+        description: "View the top 10 leveling leaderboard in this server",
         featureFlag: "leveling_enabled"
     },
     async run(source, args, type, lang) {

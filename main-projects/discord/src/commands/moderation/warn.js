@@ -56,11 +56,11 @@ async function applyEscalationIfAny(guild, targetMember, botMember, warningCount
 module.exports = {
     data: {
         name: "warn",
-        description: "Beri peringatan ke user",
+        description: "Issue a warning to a user",
         featureFlag: "moderation_enabled",
         options: [
-            { name: "user", description: "User yang mau diberi peringatan", type: 6, required: true },
-            { name: "reason", description: "Alasan peringatan", type: 3, required: true }
+            { name: "user", description: "User to warn", type: 6, required: true },
+            { name: "reason", description: "Reason for the warning", type: 3, required: true }
         ]
     },
     async run(source, args, type, lang) {

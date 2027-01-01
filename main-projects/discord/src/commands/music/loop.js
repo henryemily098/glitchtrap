@@ -5,7 +5,7 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "loop",
-        description: "Atur mode pengulangan lagu",
+        description: "Set the playback loop mode",
         featureFlag: "music_enabled",
         options: [
             {

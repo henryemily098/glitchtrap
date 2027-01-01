@@ -6,10 +6,10 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "level-rewards-remove",
-        description: "[Admin] Hapus role reward untuk level tertentu",
+        description: "[Admin] Remove a role reward for a specific level",
         featureFlag: "leveling_enabled",
         options: [
-            { name: "level", description: "Level yang reward-nya mau dihapus", type: 4, required: true }
+            { name: "level", description: "Level whose reward should be removed", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

@@ -25,7 +25,7 @@ function formatMs(ms) {
 }
 
 module.exports = {
-    data: { name: "nowplaying", description: "Lihat lagu yang sedang diputar", aliases: ["np"], featureFlag: "music_enabled" },
+    data: { name: "nowplaying", description: "Show the currently playing track", aliases: ["np"], featureFlag: "music_enabled" },
     async run(source, args, type, lang) {
         const guildId = source.guildId ?? source.guild?.id;
         const player = source.client.lavalink.getPlayer(guildId);

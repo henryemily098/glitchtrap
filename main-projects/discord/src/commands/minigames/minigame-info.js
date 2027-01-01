@@ -6,12 +6,12 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "minigame-info",
-        description: "Lihat detail satu minigame",
+        description: "View details for a minigame",
         featureFlag: "minigames_enabled",
         options: [
             {
                 name: "nama",
-                description: "Minigame yang mau dilihat detailnya",
+                description: "Minigame to inspect",
                 type: 3, // STRING
                 required: true,
                 // Autocomplete, BUKAN `choices` statis - daftar yang muncul

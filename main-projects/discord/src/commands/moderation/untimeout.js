@@ -6,12 +6,12 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "untimeout",
-        description: "Hapus timeout dari user",
+        description: "Remove a timeout from a user",
         featureFlag: "moderation_enabled",
         aliases: ["unmute"],
         options: [
-            { name: "user", description: "User yang timeout-nya mau dihapus", type: 6, required: true },
-            { name: "reason", description: "Alasan", type: 3, required: false }
+            { name: "user", description: "User whose timeout to remove", type: 6, required: true },
+            { name: "reason", description: "Reason", type: 3, required: false }
         ]
     },
     async run(source, args, type, lang) {

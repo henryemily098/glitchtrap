@@ -6,11 +6,11 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "kick",
-        description: "Kick user dari server",
+        description: "Kick a user from the server",
         featureFlag: "moderation_enabled",
         options: [
-            { name: "user", description: "User yang mau di-kick", type: 6, required: true },
-            { name: "reason", description: "Alasan kick", type: 3, required: false }
+            { name: "user", description: "User to kick", type: 6, required: true },
+            { name: "reason", description: "Reason for the kick", type: 3, required: false }
         ]
     },
     async run(source, args, type, lang) {

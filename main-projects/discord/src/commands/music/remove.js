@@ -6,10 +6,10 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "remove",
-        description: "Hapus lagu dari antrean berdasarkan nomor urut",
+        description: "Remove a track from the queue by position",
         featureFlag: "music_enabled",
         options: [
-            { name: "position", description: "Nomor urut lagu di antrean (mulai dari 1)", type: 4, required: true }
+            { name: "position", description: "Track position in the queue (starts at 1)", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

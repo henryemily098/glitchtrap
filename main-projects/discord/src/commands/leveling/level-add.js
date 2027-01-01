@@ -12,11 +12,11 @@ const { syncRewardRoles } = require("../../utils/roleSync");
 module.exports = {
     data: {
         name: "level-add",
-        description: "[Admin] Tambahkan sejumlah XP ke seorang user",
+        description: "[Admin] Add XP to a user",
         featureFlag: "leveling_enabled",
         options: [
-            { name: "user", description: "User yang mau ditambah XP-nya", type: 6, required: true },
-            { name: "amount", description: "Jumlah XP yang ditambahkan", type: 4, required: true }
+            { name: "user", description: "User to add XP to", type: 6, required: true },
+            { name: "amount", description: "Amount of XP to add", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

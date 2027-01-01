@@ -18,12 +18,12 @@ const FILTER_CHOICES = [
 module.exports = {
     data: {
         name: "filter",
-        description: "Ubah tipe/efek audio (Bass Boost, Nightcore, 8D, Karaoke, dll)",
+        description: "Change audio effect preset (Bass Boost, Nightcore, 8D, Karaoke, etc.)",
         featureFlag: "music_enabled",
         options: [
             {
                 name: "preset",
-                description: "Pilih preset filter audio",
+                description: "Select an audio filter preset",
                 type: 3,
                 required: true,
                 choices: FILTER_CHOICES

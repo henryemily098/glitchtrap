@@ -7,11 +7,11 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "unwarn",
-        description: "Hapus 1 peringatan user berdasarkan nomor urut (lihat lewat /warnings)",
+        description: "Remove a user warning by number (check with /warnings)",
         featureFlag: "moderation_enabled",
         options: [
-            { name: "user", description: "User yang peringatannya mau dihapus", type: 6, required: true },
-            { name: "number", description: "Nomor urut peringatan (lihat lewat /warnings)", type: 4, required: true }
+            { name: "user", description: "User whose warning to remove", type: 6, required: true },
+            { name: "number", description: "Warning number (check with /warnings)", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

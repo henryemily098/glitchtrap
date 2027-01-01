@@ -11,14 +11,16 @@ import {
     BsBarChartLine, 
     BsController, 
     BsServer, 
-    BsBell, 
     BsList, 
     BsX,
     BsStar,
     BsPersonPlus,
     BsMegaphone,
     BsChevronUp,
-    BsChevronDown
+    BsChevronDown,
+    BsYoutube,
+    BsTwitch,
+    BsTwitterX
 } from "react-icons/bs";
 
 interface SidebarServerProps {
@@ -27,15 +29,27 @@ interface SidebarServerProps {
   lang: "en" | "id";
 }
 
+interface MenuItem {
+  name: string;
+  path: string;
+  icon: any;
+  badge?: string;
+}
+
+interface MenuCategory {
+  title: string;
+  items: MenuItem[];
+}
+
 export default function Sidebar({ serverId, serverData, lang }: SidebarServerProps) {
     const pathname = usePathname();
     const [isOpen, setIsOpen] = useState(false);
     const [shouldRender, setShouldRender] = useState(false);
     const [animateIn, setAnimateIn] = useState(false);
 
-    const [openCategories, setOpenCategories] = useState<number[]>([0, 1, 2]);
+    const [openCategories, setOpenCategories] = useState<number[]>([0, 1, 2, 3]);
 
-    const menuCategories = [
+    const menuCategories: MenuCategory[] = [
         {
             title: lang === "id" ? "PENGATURAN UTAMA" : "CORE SETTINGS",
             items: [
@@ -49,8 +63,15 @@ export default function Sidebar({ serverId, serverData, lang }: SidebarServerPro
                 { name: lang === "id" ? "Penyambutan" : "Welcome & Goodbye", path: `/dashboard/${serverId}/welcome`, icon: BsPersonPlus },
                 { name: lang === "id" ? "Sistem Level" : "Leveling System", path: `/dashboard/${serverId}/leveling`, icon: BsBarChartLine },
                 { name: lang === "id" ? "Starboard" : "Starboard", path: `/dashboard/${serverId}/starboard`, icon: BsStar },
-                { name: lang === "id" ? "Notifikasi" : "Notification", path: `/dashboard/${serverId}/notification`, icon: BsBell },
                 { name: lang === "id" ? "Pengumuman" : "Announcement", path: `/dashboard/${serverId}/announcement`, icon: BsMegaphone },
+            ]
+        },
+        {
+            title: lang === "id" ? "MEDIA SOSIAL" : "SOCIAL MEDIA",
+            items: [
+                { name: "YouTube", path: `/dashboard/${serverId}/social/youtube`, icon: BsYoutube },
+                { name: "Twitch", path: `/dashboard/${serverId}/social/twitch`, icon: BsTwitch },
+                { name: "X / Twitter", path: `/dashboard/${serverId}/social/twitter`, icon: BsTwitterX, badge: "SOON" },
             ]
         },
         {
@@ -139,8 +160,13 @@ export default function Sidebar({ serverId, serverData, lang }: SidebarServerPro
                                                             : "border-transparent text-gray-400 hover:bg-neutral-900/60 hover:text-gray-200"
                                                     }`}
                                                 >
-                                                    <Icon className={`w-4 h-4 ${isActive ? "text-purple-400" : "text-gray-500"}`} />
-                                                    <span>{item.name}</span>
+                                                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-purple-400" : "text-gray-500"}`} />
+                                                    <span className="flex-1 truncate">{item.name}</span>
+                                                    {item.badge && (
+                                                        <span className="px-1.5 py-0.5 text-[8px] font-bold tracking-wider rounded bg-amber-950/50 border border-amber-500/40 text-amber-300 shrink-0">
+                                                            {item.badge}
+                                                        </span>
+                                                    )}
                                                 </Link>
                                             );
                                         })}

@@ -5,7 +5,7 @@ const { registerSkipVote } = require("../../utils/voteSkip");
 const { t } = require("../../utils/i18n");
 
 module.exports = {
-    data: { name: "skip", description: "Lewati lagu saat ini (voting kalau pendengar lebih dari 1)", aliases: ["s"], featureFlag: "music_enabled" },
+    data: { name: "skip", description: "Skip the current track (uses voting with multiple listeners)", aliases: ["s"], featureFlag: "music_enabled" },
     async run(source, args, type, lang) {
         const { client, guild } = source;
         const fail = (key) => reply(source, type, { embeds: [errorEmbed(client, t(lang, key))] });

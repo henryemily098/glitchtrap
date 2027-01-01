@@ -7,12 +7,12 @@ const { cancelTempBan } = require("../../utils/tempBans");
 module.exports = {
     data: {
         name: "ban",
-        description: "Ban user dari server",
+        description: "Ban a user from the server",
         featureFlag: "moderation_enabled",
         options: [
-            { name: "user", description: "User yang mau di-ban", type: 6, required: true },
-            { name: "reason", description: "Alasan ban", type: 3, required: false },
-            { name: "delete_days", description: "Hapus pesan user X hari terakhir (0-7)", type: 4, required: false }
+            { name: "user", description: "User to ban", type: 6, required: true },
+            { name: "reason", description: "Reason for the ban", type: 3, required: false },
+            { name: "delete_days", description: "Delete messages from the last X days (0-7)", type: 4, required: false }
         ]
     },
     async run(source, args, type, lang) {

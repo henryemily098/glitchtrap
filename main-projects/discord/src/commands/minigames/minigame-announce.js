@@ -17,10 +17,10 @@ function resolveTargetChannel(source, args, type) {
 module.exports = {
     data: {
         name: "minigame-announce",
-        description: "[Admin] Umumkan daftar minigame ke sebuah channel",
+        description: "[Admin] Announce the minigame list to a channel",
         featureFlag: "minigames_enabled",
         options: [
-            { name: "channel", description: "Channel tujuan pengumuman", type: 7 /* CHANNEL */, required: true }
+            { name: "channel", description: "Target channel for the announcement", type: 7 /* CHANNEL */, required: true }
         ]
     },
     async run(source, args, type, lang) {

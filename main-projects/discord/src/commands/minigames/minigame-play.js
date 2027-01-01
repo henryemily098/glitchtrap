@@ -5,12 +5,12 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "minigame-play",
-        description: "Mainkan sebuah minigame",
+        description: "Play a minigame",
         featureFlag: "minigames_enabled",
         options: [
             {
                 name: "nama",
-                description: "Minigame yang mau dimainkan",
+                description: "Minigame to play",
                 type: 3, // STRING
                 required: true,
                 autocomplete: true // lihat catatan di minigame-info.js
@@ -34,6 +34,7 @@ module.exports = {
         }
 
         const { payload, onSent } = await buildPlayReply(game, source, lang);
+        if (!payload) return null;
         const sentMessage = await reply(source, type, payload);
         if (onSent && sentMessage) await onSent(sentMessage);
         return sentMessage;

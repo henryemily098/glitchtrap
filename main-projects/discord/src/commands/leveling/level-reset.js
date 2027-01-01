@@ -7,10 +7,10 @@ const { syncRewardRoles } = require("../../utils/roleSync");
 module.exports = {
     data: {
         name: "level-reset",
-        description: "[Admin] Reset XP & level seorang user ke 0",
+        description: "[Admin] Reset a user's XP and level to 0",
         featureFlag: "leveling_enabled",
         options: [
-            { name: "user", description: "User yang mau direset", type: 6, required: true }
+            { name: "user", description: "User to reset", type: 6, required: true }
         ]
     },
     async run(source, args, type, lang) {

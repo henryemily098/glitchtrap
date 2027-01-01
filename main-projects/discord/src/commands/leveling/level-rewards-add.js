@@ -7,11 +7,11 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "level-rewards-add",
-        description: "[Admin] Tambah role reward untuk level tertentu",
+        description: "[Admin] Add a role reward for a specific level",
         featureFlag: "leveling_enabled",
         options: [
-            { name: "level", description: "Level yang memicu reward ini", type: 4, required: true },
-            { name: "role", description: "Role yang diberikan", type: 8, required: true }
+            { name: "level", description: "Level that triggers this reward", type: 4, required: true },
+            { name: "role", description: "Role to grant", type: 8, required: true }
         ]
     },
     async run(source, args, type, lang) {

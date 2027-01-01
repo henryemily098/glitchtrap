@@ -6,7 +6,7 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "level-rewards-list",
-        description: "Lihat semua role reward level yang dikonfigurasi",
+        description: "View all configured level role rewards",
         featureFlag: "leveling_enabled"
     },
     async run(source, args, type, lang) {

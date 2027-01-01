@@ -34,6 +34,7 @@ interface NotificationFormProps {
     lang: "en" | "id";
     currentCount: { youtube: number; twitch: number };
     onFeedAdded: (feed: StreamFeed) => void;
+    lockedPlatform?: "youtube" | "twitch";
 }
 
 const content = {
@@ -95,11 +96,11 @@ const content = {
     }
 };
 
-export default function NotificationForm({ serverId, channels, lang, currentCount, onFeedAdded }: NotificationFormProps) {
+export default function NotificationForm({ serverId, channels, lang, currentCount, onFeedAdded, lockedPlatform }: NotificationFormProps) {
     const t = content[lang];
 
     // States
-    const [selectedPlatform, setSelectedPlatform] = useState<typeof PLATFORM_CONFIG[number]["id"]>("youtube");
+    const [selectedPlatform, setSelectedPlatform] = useState<typeof PLATFORM_CONFIG[number]["id"]>(lockedPlatform || "youtube");
     const [channelInput, setChannelInput] = useState("");
     const [targetChannel, setTargetChannel] = useState(channels[0]?.id || "");
     const [messageType, setMessageType] = useState<"plain" | "embed">("plain");
@@ -211,37 +212,49 @@ export default function NotificationForm({ serverId, channels, lang, currentCoun
                     {t.title}
                 </h3>
 
-                {/* 1. SELEKTOR PLATFORM DINAMIS */}
-                <div className="space-y-2">
-                    <label className="text-[10px] text-gray-500 font-mono tracking-widest block">{t.platformLabel}</label>
-                    <div className="grid grid-cols-2 gap-2">
-                        {PLATFORM_CONFIG.map((platform) => {
-                            const IconComponent = platform.icon;
-                            const isSelected = selectedPlatform === platform.id;
-                            const count = currentCount[platform.id];
-                            return (
-                                <button
-                                    key={platform.id}
-                                    type="button"
-                                    onClick={() => { setSelectedPlatform(platform.id); }}
-                                    className={`flex flex-col items-center justify-center gap-1 py-2.5 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
-                                        isSelected
-                                        ? platform.color
-                                        : "bg-neutral-950 border-neutral-900 text-gray-400 hover:border-neutral-800 hover:text-gray-200"
-                                    }`}
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <IconComponent className="w-4 h-4" />
-                                        {platform.name}
-                                    </span>
-                                    <span className={`text-[9px] font-normal ${isSelected ? "text-white/80" : "text-gray-600"}`}>
-                                        {count}/{MAX_FEEDS_PER_PLATFORM}
-                                    </span>
-                                </button>
-                            );
-                        })}
+                {/* 1. SELEKTOR PLATFORM DINAMIS (terkunci jika halaman khusus 1 platform) */}
+                {lockedPlatform ? (
+                    <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-neutral-950/70 border border-neutral-800 text-[11px] font-mono">
+                        <span className="inline-flex items-center gap-2 text-gray-200 font-bold">
+                            <activePlatform.icon className={`w-4 h-4 ${lockedPlatform === "youtube" ? "text-red-400" : "text-purple-400"}`} />
+                            {activePlatform.name}
+                        </span>
+                        <span className="text-[10px] text-gray-400">
+                            {currentCount[lockedPlatform]}/{MAX_FEEDS_PER_PLATFORM}
+                        </span>
                     </div>
-                </div>
+                ) : (
+                    <div className="space-y-2">
+                        <label className="text-[10px] text-gray-500 font-mono tracking-widest block">{t.platformLabel}</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {PLATFORM_CONFIG.map((platform) => {
+                                const IconComponent = platform.icon;
+                                const isSelected = selectedPlatform === platform.id;
+                                const count = currentCount[platform.id];
+                                return (
+                                    <button
+                                        key={platform.id}
+                                        type="button"
+                                        onClick={() => { setSelectedPlatform(platform.id); }}
+                                        className={`flex flex-col items-center justify-center gap-1 py-2.5 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
+                                            isSelected
+                                            ? platform.color
+                                            : "bg-neutral-950 border-neutral-900 text-gray-400 hover:border-neutral-800 hover:text-gray-200"
+                                        }`}
+                                    >
+                                        <span className="flex items-center gap-2">
+                                            <IconComponent className="w-4 h-4" />
+                                            {platform.name}
+                                        </span>
+                                        <span className={`text-[9px] font-normal ${isSelected ? "text-white/80" : "text-gray-600"}`}>
+                                            {count}/{MAX_FEEDS_PER_PLATFORM}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
                 {/* 2. INPUT ID CHANNEL */}
                 <div className="space-y-2">

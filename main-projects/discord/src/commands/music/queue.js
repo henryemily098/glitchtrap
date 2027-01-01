@@ -17,7 +17,7 @@ function buildPlayerRow(guildId, lang) {
 }
 
 module.exports = {
-    data: { name: "queue", description: "Lihat antrean lagu saat ini", aliases: ["q"], featureFlag: "music_enabled" },
+    data: { name: "queue", description: "View the current music queue", aliases: ["q"], featureFlag: "music_enabled" },
     async run(source, args, type, lang) {
         const guildId = source.guildId ?? source.guild?.id;
         const player = source.client.lavalink.getPlayer(guildId);

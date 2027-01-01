@@ -8,10 +8,10 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "rank",
-        description: "Lihat level & XP kamu atau orang lain",
+        description: "View your or another user's level and XP",
         featureFlag: "leveling_enabled",
         options: [
-            { name: "user", description: "User yang mau dicek (kosongkan buat diri sendiri)", type: 6, required: false }
+            { name: "user", description: "User to check (leave empty for yourself)", type: 6, required: false }
         ]
     },
     async run(source, args, type, lang) {

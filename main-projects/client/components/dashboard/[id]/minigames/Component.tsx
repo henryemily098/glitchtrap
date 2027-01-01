@@ -11,6 +11,7 @@ export interface HardcodedGame {
     id: string;
     name: string;
     type: "web" | "discord";
+    platforms?: ("web" | "discord")[];
     description: string;
     icon: string;    // Jalur ke file gambar ikon
     banner: string;  // Jalur ke file gambar banner

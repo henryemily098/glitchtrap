@@ -14,11 +14,11 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "skip-to",
-        description: "Lompat langsung ke lagu ke-sekian di antrean",
+        description: "Jump directly to a specific track in the queue",
         aliases: ["skipto", "jump"],
         featureFlag: "music_enabled",
         options: [
-            { name: "position", description: "Nomor urut lagu di antrean (mulai dari 1)", type: 4, required: true }
+            { name: "position", description: "Track position in the queue (starts at 1)", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

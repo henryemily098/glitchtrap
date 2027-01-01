@@ -33,6 +33,13 @@ const minigameList = [
         type: "discord",
         description: "Play rock-paper-scissors with your friends on Discord.",
         enabled: true
+    },
+    {
+        id: "fnaf-trivia",
+        name: "FNaF Trivia",
+        type: "discord",
+        description: "Multi-platform Five Nights at Freddy's trivia on Discord & Web with global leaderboard and community submissions.",
+        enabled: true
     }
 
     // Contoh kalau nanti nambah minigame tipe "discord":

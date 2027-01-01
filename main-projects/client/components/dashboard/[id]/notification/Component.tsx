@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BsBell } from "react-icons/bs";
+import { BsBell, BsYoutube, BsTwitch } from "react-icons/bs";
 import Navbar from "@/components/Navbar";
 import Sidebar from "@/components/dashboard/[id]/Sidebar";
 import NotificationForm from "@/components/dashboard/[id]/notification/NotificationForm";
@@ -38,25 +38,59 @@ interface NotificationClientProps {
     serverId: string;
     initialLang: "en" | "id";
     initialData: NotificationData;
+    platform?: "youtube" | "twitch";
 }
 
 const content = {
     en: {
-        nodeTitle: "LIVE_STREAM_BROADCAST_NODE",
-        mainTitle: "Stream Integrator Pipeline",
-        subTitle: "Link dynamic telemetry vectors (YouTube, Twitch, etc.) to automatically transmit alerts inside Discord."
+        all: {
+            nodeTitle: "LIVE_STREAM_BROADCAST_NODE",
+            mainTitle: "Stream Integrator Pipeline",
+            subTitle: "Link dynamic telemetry vectors (YouTube, Twitch, etc.) to automatically transmit alerts inside Discord."
+        },
+        youtube: {
+            nodeTitle: "YOUTUBE_FEED_NODE",
+            mainTitle: "YouTube Notifications",
+            subTitle: "Connect YouTube channels to automatically send upload and livestream alerts to Discord."
+        },
+        twitch: {
+            nodeTitle: "TWITCH_STREAM_NODE",
+            mainTitle: "Twitch Notifications",
+            subTitle: "Connect Twitch streamers to automatically announce live broadcasts inside Discord."
+        }
     },
     id: {
-        nodeTitle: "SIMPUL_SIARAN_LANGSUNG",
-        mainTitle: "Saluran Pipa Integrator Aliran",
-        subTitle: "Hubungkan vektor telemetri dinamis (YouTube, Twitch, dll.) untuk mengirimkan peringatan otomatis di Discord."
+        all: {
+            nodeTitle: "SIMPUL_SIARAN_LANGSUNG",
+            mainTitle: "Saluran Pipa Integrator Aliran",
+            subTitle: "Hubungkan vektor telemetri dinamis (YouTube, Twitch, dll.) untuk mengirimkan peringatan otomatis di Discord."
+        },
+        youtube: {
+            nodeTitle: "SIMPUL_FEED_YOUTUBE",
+            mainTitle: "Notifikasi YouTube",
+            subTitle: "Hubungkan channel YouTube untuk mengirim notifikasi upload dan livestream otomatis ke Discord."
+        },
+        twitch: {
+            nodeTitle: "SIMPUL_STREAM_TWITCH",
+            mainTitle: "Notifikasi Twitch",
+            subTitle: "Hubungkan streamer Twitch untuk mengumumkan siaran langsung otomatis di Discord."
+        }
     }
 };
 
-export default function NotificationComponent({ user, serverId, initialLang, initialData }: NotificationClientProps) {
+export default function NotificationComponent({ user, serverId, initialLang, initialData, platform }: NotificationClientProps) {
     const [lang, setLang] = useState<"en" | "id">(initialLang);
     const [feeds, setFeeds] = useState<StreamFeed[]>(initialData.feeds);
-    const t = content[lang];
+    const t = content[lang][platform || "all"];
+
+    const visibleFeeds = platform ? feeds.filter((f) => f.platform === platform) : feeds;
+
+    const badgeStyle =
+        platform === "youtube"
+            ? "text-red-400 bg-red-950/40 border-red-500/30"
+            : "text-purple-400 bg-purple-950/40 border-purple-500/30";
+
+    const BadgeIcon = platform === "youtube" ? BsYoutube : platform === "twitch" ? BsTwitch : BsBell;
 
     const onLanguageChange = (selectedLang: "en" | "id") => {
         setLang(selectedLang);
@@ -77,8 +111,8 @@ export default function NotificationComponent({ user, serverId, initialLang, ini
 
                         {/* HEADLINE MATRIX */}
                         <div className="space-y-2">
-                            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 text-[10px] text-purple-400 bg-purple-950/40 border border-purple-500/30 rounded-full">
-                                <BsBell className="w-3 h-3 text-purple-400 animate-pulse" /> {t.nodeTitle}
+                            <div className={`inline-flex items-center gap-2 px-2.5 py-0.5 text-[10px] border rounded-full ${badgeStyle}`}>
+                                <BadgeIcon className="w-3 h-3 animate-pulse" /> {t.nodeTitle}
                             </div>
                             <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white">{t.mainTitle}</h1>
                             <p className="text-[11px] text-gray-400 font-sans">{t.subTitle}</p>
@@ -93,6 +127,7 @@ export default function NotificationComponent({ user, serverId, initialLang, ini
                                     serverId={serverId}
                                     channels={initialData.guild.channels}
                                     lang={lang}
+                                    lockedPlatform={platform}
                                     currentCount={{
                                         youtube: feeds.filter(f => f.platform === "youtube").length,
                                         twitch: feeds.filter(f => f.platform === "twitch").length
@@ -105,7 +140,7 @@ export default function NotificationComponent({ user, serverId, initialLang, ini
                             <div className="lg:col-span-2 w-full flex flex-col">
                                 <NotificationFeeds
                                     serverId={serverId}
-                                    feeds={feeds}
+                                    feeds={visibleFeeds}
                                     channels={initialData.guild.channels}
                                     lang={lang}
                                     onFeedDeleted={(id) => setFeeds(feeds.filter(f => f.id !== id))}

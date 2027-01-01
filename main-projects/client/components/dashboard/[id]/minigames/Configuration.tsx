@@ -134,12 +134,21 @@ export default function Configuration({ serverId, initialLang, initialData }: Co
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/20 to-transparent" />
                                 
-                                <span className={`absolute top-3 right-3 px-2 py-0.5 rounded text-[8px] font-bold uppercase font-mono tracking-wider flex items-center gap-1 ${
-                                    game.type === "web" ? "bg-blue-950/80 text-blue-400 border border-blue-500/30" : "bg-amber-950/80 text-amber-400 border border-amber-500/30"
-                                }`}>
-                                    {game.type === "web" ? <BsGlobe2 className="w-2.5 h-2.5" /> : <BsChatSquareDots className="w-2.5 h-2.5" />}
-                                    {game.type}
-                                </span>
+                                <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                                    {(game.platforms ?? [game.type]).map((platform) => (
+                                        <span
+                                            key={platform}
+                                            className={`px-2 py-0.5 rounded text-[8px] font-bold uppercase font-mono tracking-wider flex items-center gap-1 ${
+                                                platform === "web"
+                                                    ? "bg-blue-950/80 text-blue-400 border border-blue-500/30"
+                                                    : "bg-amber-950/80 text-amber-400 border border-amber-500/30"
+                                            }`}
+                                        >
+                                            {platform === "web" ? <BsGlobe2 className="w-2.5 h-2.5" /> : <BsChatSquareDots className="w-2.5 h-2.5" />}
+                                            {platform}
+                                        </span>
+                                    ))}
+                                </div>
                             </div>
 
                             {/* DETAIL KONTEN & VISUAL IKON */}
@@ -209,6 +218,27 @@ export default function Configuration({ serverId, initialLang, initialData }: Co
                                                         rel="noopener noreferrer"
                                                         className="p-1.5 bg-purple-950/40 border border-purple-500/30 hover:border-purple-500 hover:bg-purple-600 hover:text-white text-purple-400 rounded-md transition-all cursor-pointer flex items-center justify-center"
                                                         title="Launch Arcade Node"
+                                                    >
+                                                        <BsBoxArrowUpRight className="w-3.5 h-3.5" />
+                                                    </a>
+                                                </div>
+                                            )}
+                                            {game.id === "fnaf-trivia" && (
+                                                <div className="flex items-center gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyPlayLink(game.id)}
+                                                        className="p-1.5 bg-neutral-900 border border-neutral-800 hover:border-purple-500 hover:text-purple-400 text-gray-400 rounded-md transition-all cursor-pointer"
+                                                        title="Copy Trivia URL"
+                                                    >
+                                                        <BsLink45Deg className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <a
+                                                        href={`/minigames/${serverId}/${game.id}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="p-1.5 bg-purple-950/40 border border-purple-500/30 hover:border-purple-500 hover:bg-purple-600 hover:text-white text-purple-400 rounded-md transition-all cursor-pointer flex items-center justify-center"
+                                                        title="Open Server FNaF Trivia"
                                                     >
                                                         <BsBoxArrowUpRight className="w-3.5 h-3.5" />
                                                     </a>

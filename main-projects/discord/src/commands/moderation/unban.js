@@ -7,11 +7,11 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "unban",
-        description: "Cabut ban dari user (pakai user ID)",
+        description: "Unban a user (by user ID)",
         featureFlag: "moderation_enabled",
         options: [
-            { name: "user_id", description: "ID user yang mau di-unban", type: 3, required: true },
-            { name: "reason", description: "Alasan", type: 3, required: false }
+            { name: "user_id", description: "ID of the user to unban", type: 3, required: true },
+            { name: "reason", description: "Reason", type: 3, required: false }
         ]
     },
     async run(source, args, type, lang) {

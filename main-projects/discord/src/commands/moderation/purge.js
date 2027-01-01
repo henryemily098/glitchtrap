@@ -6,11 +6,11 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "purge",
-        description: "Hapus banyak pesan sekaligus (maks 100, di bawah 14 hari)",
+        description: "Bulk delete messages (max 100, under 14 days old)",
         featureFlag: "moderation_enabled",
         aliases: ["clear"],
         options: [
-            { name: "amount", description: "Jumlah pesan yang dihapus (1-100)", type: 4, required: true }
+            { name: "amount", description: "Number of messages to delete (1-100)", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

@@ -20,6 +20,7 @@
  */
 const HANDLERS = {
     "rock-paper-scissors": require("./rockPaperScissors"),
+    "fnaf-trivia": require("./fnafTrivia"),
 };
 
 function getDiscordGameHandler(gameId) {

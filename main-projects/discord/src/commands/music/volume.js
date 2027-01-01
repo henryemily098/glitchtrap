@@ -5,10 +5,10 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "volume",
-        description: "Atur volume pemutaran (0-100)",
+        description: "Set the playback volume (0-100)",
         featureFlag: "music_enabled",
         options: [
-            { name: "level", description: "Level volume 0-100", type: 4, required: true }
+            { name: "level", description: "Volume level (0-100)", type: 4, required: true }
         ]
     },
     async run(source, args, type, lang) {

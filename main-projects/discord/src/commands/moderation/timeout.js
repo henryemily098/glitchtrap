@@ -17,13 +17,13 @@ function parseDuration(input) {
 module.exports = {
     data: {
         name: "timeout",
-        description: "Bungkam user sementara (timeout)",
+        description: "Temporarily mute a user (timeout)",
         featureFlag: "moderation_enabled",
         aliases: ["mute"],
         options: [
-            { name: "user", description: "User yang mau di-timeout", type: 6, required: true },
-            { name: "duration", description: "Durasi, misal 10m / 1h / 2d (maks 28d)", type: 3, required: true },
-            { name: "reason", description: "Alasan timeout", type: 3, required: false }
+            { name: "user", description: "User to timeout", type: 6, required: true },
+            { name: "duration", description: "Duration, e.g. 10m / 1h / 2d (max 28d)", type: 3, required: true },
+            { name: "reason", description: "Reason for the timeout", type: 3, required: false }
         ]
     },
     async run(source, args, type, lang) {

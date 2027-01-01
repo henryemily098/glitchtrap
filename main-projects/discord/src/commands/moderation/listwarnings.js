@@ -7,10 +7,10 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "warnings",
-        description: "Lihat daftar peringatan seorang user",
+        description: "View a user's warning list",
         featureFlag: "moderation_enabled",
         options: [
-            { name: "user", description: "User yang mau dicek", type: 6, required: true }
+            { name: "user", description: "User to check", type: 6, required: true }
         ]
     },
     async run(source, args, type, lang) {

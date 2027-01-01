@@ -5,7 +5,7 @@ const { t } = require("../../utils/i18n");
 module.exports = {
     data: {
         name: "minigame-random",
-        description: "Mainkan minigame acak",
+        description: "Play a random minigame",
         featureFlag: "minigames_enabled"
     },
     async run(source, args, type, lang) {

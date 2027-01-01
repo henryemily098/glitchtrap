@@ -3,7 +3,7 @@ const { executeMusicAction, checkMusicAccess } = require("../../utils/musicActio
 const { t } = require("../../utils/i18n");
 
 module.exports = {
-    data: { name: "shuffle", description: "Acak urutan antrean", featureFlag: "music_enabled" },
+    data: { name: "shuffle", description: "Shuffle the music queue", featureFlag: "music_enabled" },
     async run(source, args, type, lang) {
         const denied = await checkMusicAccess(source.client, source.member, source.guild);
         if (denied) {
